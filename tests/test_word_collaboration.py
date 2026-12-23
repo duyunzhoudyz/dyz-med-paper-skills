@@ -56,6 +56,13 @@ def table(content, merge=''):
             ('' if merge else '<w:tc><w:p><w:r><w:t>12%</w:t></w:r></w:p></w:tc>') + '</w:tr></w:tbl>')
 
 
+def alternate(content):
+    return ('<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" '
+            'xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml">'
+            f'<mc:Choice Requires="w14">{content}</mc:Choice><mc:Fallback>{content}</mc:Fallback>'
+            '</mc:AlternateContent>')
+
+
 def note(cid='7', text='核实 | 用词'):
     return (f'<w:comment w:id="{cid}" w:author="导师" w:date="2026-01-01T00:00:00Z">'
             f'{para(run(text))}</w:comment>')
@@ -255,6 +262,10 @@ class WordCollaborationTests(unittest.TestCase):
         derived = tone.format('<w:basedOn w:val="Base"/>')
         base = '<w:style w:type="character" w:styleId="Base">{}</w:style>'
         hidden = '<w:rPr><w:vanish/></w:rPr>'
+        hidden_row = '<w:trPr><w:hidden/></w:trPr>'
+        table_ref = '<w:tblStyle w:val="Tone"/>'
+        styled_table = table(plain).replace('<w:tbl>', f'<w:tbl><w:tblPr>{table_ref}</w:tblPr>')
+        run_ref = alternate('<w:rStyle w:val="Tone"/>')
         samples = [
             ('hidden', para(styled), tone.format(hidden), '隐藏'),
             ('inherited', para(styled), derived + base.format('<w:rPr><w:webHidden/></w:rPr>'), '隐藏'),
@@ -269,25 +280,53 @@ class WordCollaborationTests(unittest.TestCase):
              '<w:rPr><w:specVanish/></w:rPr></w:style>', '隐藏'),
             ('doc-default', para(plain), '<w:docDefaults><w:rPrDefault>' + hidden + '</w:rPrDefault></w:docDefaults>',
              '隐藏'),
-            ('table', table(plain).replace('<w:tbl>', '<w:tbl><w:tblPr><w:tblStyle w:val="Tone"/></w:tblPr>'),
-             tone.format(hidden).replace('character', 'table'), '隐藏'),
+            ('table', styled_table, tone.format(hidden).replace('character', 'table'), '隐藏'),
+            ('hidden-row', table(plain).replace('<w:tr>', '<w:tr>' + hidden_row), '', '隐藏'),
+            ('styled-hidden-row', styled_table, tone.format(hidden_row).replace('character', 'table'), '隐藏'),
+            ('alternate-run', para(marked(run('旧', f'<w:rPr>{run_ref}</w:rPr>'))), tone.format(hidden), '兼容'),
+            ('alternate-paragraph', para('<w:pPr>' + alternate('<w:pStyle w:val="Tone"/>') + '</w:pPr>' + plain),
+             tone.format(hidden).replace('character', 'paragraph'), '兼容'),
+            ('alternate-table', styled_table.replace(table_ref, alternate(table_ref)),
+             tone.format(hidden).replace('character', 'table'), '兼容'),
+            ('alternate-row', table(plain).replace('<w:tr>', '<w:tr>' + alternate(hidden_row)), '', '兼容'),
+            ('alternate-base', para(styled), tone.format(alternate('<w:basedOn w:val="Base"/>')) + base.format(hidden),
+             '兼容'),
+            ('alternate-default', para(plain), alternate('<w:docDefaults><w:rPrDefault>' + hidden +
+                                                       '</w:rPrDefault></w:docDefaults>'), '兼容'),
         ]
         for name, body, definitions, expected in samples:
             with self.subTest(sample=name):
                 styles = f'<w:styles xmlns:w="{W[1:-1]}">{definitions}</w:styles>'
                 make_docx(self.source, body, extra={'word/styles.xml': styles})
                 report = self.call(name, [change('旧', '新')], apply=True, code=2)
+                self.assertEqual((report['status'], report['outputs']), ('blocked', []))
+                self.assertTrue(report['blockers'])
                 row = report['comments'][0]
                 self.assertEqual((row['status'], row['paragraph'], row['anchor']), ('blocked', 1, '旧'))
                 self.assertIn(expected, ' '.join(row['restrictions']))
                 self.assertIn(expected, (self.root / name / 'changes.md').read_text(encoding='utf-8'))
                 self.assertNotIn('7', self.cli.word.inspect_docx(self.source.read_bytes())[2])
 
+    def test_visible_row_ignores_hidden_and_alternate_formatting_in_another_row(self):
+        other = ('<w:tr><w:trPr><w:hidden/></w:trPr><w:tc>' +
+                 para(run('保留', '<w:rPr>' + alternate('<w:b/>') + '</w:rPr>')) + '</w:tc><w:tc><w:p/></w:tc></w:tr>')
+        for value in ('0', 'false', 'off'):
+            with self.subTest(value=value):
+                row = f'<w:tr><w:trPr><w:hidden w:val="{value}"/></w:trPr>'
+                body = table(marked(run('旧'))).replace('<w:tr>', row).replace('</w:tbl>', other + '</w:tbl>')
+                make_docx(self.source, body)
+                report = self.call(value, [change('旧', '新')], apply=True)
+                self.assertEqual(report['comments'][0]['status'], 'applied')
+                for name in (CLEAN, TRACKED):
+                    xml = extract(self.root / value / name)[DOC]
+                    self.assertIn(run('新').encode(), xml)
+                    self.assertIn(other.encode(), xml)
+
     def test_visible_style_keeps_format_and_ignores_unused_hidden_styles(self):
         style = '<w:rPr><w:rStyle w:val="Tone"/></w:rPr>'
         definitions = ('<w:style w:type="character" w:styleId="Base"><w:rPr><w:b/></w:rPr></w:style>'
                        '<w:style w:type="character" w:styleId="Tone"><w:basedOn w:val="Base"/>'
-                       '<w:rPr><w:vanish w:val="0"/></w:rPr></w:style>'
+                       '<w:hidden/><w:rPr><w:vanish w:val="0"/></w:rPr></w:style>'
                        '<w:style w:type="character" w:styleId="Unused"><w:rPr><w:vanish/></w:rPr></w:style>')
         styles = baseline.STYLES.replace('</w:styles>', definitions + '</w:styles>')
         make_docx(self.source, para(marked(run('旧', style))), extra={'word/styles.xml': styles})

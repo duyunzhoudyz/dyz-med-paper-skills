@@ -11,6 +11,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
 W = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
 M = '{http://schemas.openxmlformats.org/officeDocument/2006/math}'
+ALTERNATE = '{http://schemas.openxmlformats.org/markup-compatibility/2006}AlternateContent'
 R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships/'
 REL = '{http://schemas.openxmlformats.org/package/2006/relationships}'
 CT = '{http://schemas.openxmlformats.org/package/2006/content-types}'
@@ -141,28 +142,39 @@ def _plain_run(raw, offsets, run):
                    raw[t_last + len(b'</w:t>'):end])
 
 
-def _hidden(node):
-    return any(e.tag in HIDDEN and e.get(W + 'val') not in OFF for e in node.iter())
+def _visibility_limit(node):
+    for e in node.iter():
+        if e.tag == ALTERNATE:
+            return '选区格式含兼容分支，无法核实文字是否可见'
+        if e.tag in HIDDEN and e.get(W + 'val') not in OFF:
+            return '选区含隐藏文字设置'
+        # A style's own w:hidden hides it in the UI, not the document text.
+        if e.tag == W + 'trPr' and any(h.get(W + 'val') not in OFF for h in e.findall(W + 'hidden')):
+            return '选区所在行含隐藏设置'
+    return None
 
 
 def _style_checker(root):
     # Only follow styles applicable to this selection; unrelated hidden styles may coexist.
     definitions, defaults = defaultdict(list), defaultdict(list)
-    for style in root.findall(W + 'style'):
+    default_limit = None
+    for style in root:
+        if style.tag in (W + 'docDefaults', ALTERNATE):
+            default_limit = default_limit or _visibility_limit(style)
+        if style.tag != W + 'style':
+            continue
         name = style.get(W + 'styleId')
         definitions[name].append(style)
         default = style.get(W + 'default', '0')
         if default not in OFF:
             defaults[style.get(W + 'type')].append(name if default in ('1', 'true', 'on') else None)
-    hidden_default = any(_hidden(e) for e in root.findall(W + 'docDefaults'))
     unknown = '选区样式或继承关系无法唯一核实'
-    hidden = '选区样式含隐藏文字设置'
 
     def check(node, kind):
         if root.tag != W + 'styles':
             return unknown
-        if hidden_default:
-            return hidden
+        if default_limit:
+            return default_limit
         refs = [e.get(W + 'val') for e in node.findall(f'{node.tag}Pr/{node.tag}Style')] or defaults[kind]
         seen = set()
         while refs:
@@ -173,8 +185,8 @@ def _style_checker(root):
             if style.get(W + 'type') != kind:
                 return unknown
             # Toggle overrides and conditional table formatting cannot prove visibility.
-            if _hidden(style):
-                return hidden
+            if reason := _visibility_limit(style):
+                return reason
             seen.add(name)
             refs = [e.get(W + 'val') for e in style.findall(W + 'basedOn')]
         return None
@@ -192,6 +204,12 @@ def _paragraph_limits(p, parents, in_fields, style_limit):
     if parent is None or (ancestors and [a.tag for a in ancestors] != [W + 'tc', W + 'tr', W + 'tbl']):
         reasons.append('不在普通正文段或单层表格单元格')
     tags = {e.tag for e in p.iter()} | {e.tag for e in ancestors}
+    # Inspect ancestor formatting without inheriting hidden content from other rows or cells.
+    formats = [p] + [e for a in ancestors for e in a if e.tag in (a.tag + 'Pr', W + 'tblPrEx', ALTERNATE)]
+    for node in formats:
+        if reason := _visibility_limit(node):
+            reasons.append(reason)
+            break
     if reason := style_limit(p, 'paragraph'):
         reasons.append(reason)
     for table in (a for a in ancestors if a.tag == W + 'tbl'):
@@ -210,9 +228,8 @@ def _paragraph_limits(p, parents, in_fields, style_limit):
         reasons.append('选区所在段落含公式')
     if tags.intersection({W + 'drawing', W + 'object', W + 'pict'}):
         reasons.append('选区所在段落含图片或嵌入对象')
-    if (any(e.tag not in (W + 'pPr', W + 'r', *MARKERS[:2]) for e in p)
-            or W + 'sdt' in tags or _hidden(p)):
-        reasons.append('包含隐藏文字、链接、内容控件或其他复杂标记')
+    if any(e.tag not in (W + 'pPr', W + 'r', *MARKERS[:2]) for e in p) or W + 'sdt' in tags:
+        reasons.append('包含链接、内容控件或其他复杂标记')
     return reasons
 
 
