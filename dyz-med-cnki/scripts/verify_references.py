@@ -24,6 +24,8 @@ FIELDS = {"id", "doi", "pmid", "title", "year", "first_author", "journal"}
 PURPOSE = "reference_identity_verification"
 CATEGORY = "public_bibliographic_identifiers"
 MAX_BODY = 2_000_000
+LOCAL_EXPORTS = {'openalex', 'europepmc'}
+IDENTIFIERS = {'pmid': r'[1-9][0-9]{0,9}', 'doi': r'10\.[0-9]{4,9}/[-._;()/A-Za-z0-9:+]+'}
 
 
 def now():
@@ -105,13 +107,13 @@ def request_for(row):
     """仅构造两个固定主机的标识符请求；题名和作者从不外发。"""
     pmid, doi = row.get("pmid", "").strip(), row.get("doi", "").strip()
     if pmid:
-        if not re.fullmatch(r"[1-9][0-9]{0,9}", pmid):
+        if not re.fullmatch(IDENTIFIERS['pmid'], pmid):
             return None, "invalid_pmid"
         provider, field, value = "pubmed", "pmid", pmid
         url = HOSTS[provider] + "/entrez/eutils/esummary.fcgi?" + urlencode(
             {"db": "pubmed", "id": pmid, "retmode": "json"})
     elif doi:
-        if not re.fullmatch(r"10\.[0-9]{4,9}/[-._;()/A-Za-z0-9:+]+", doi):
+        if not re.fullmatch(IDENTIFIERS['doi'], doi):
             return None, "invalid_doi"
         provider, field, value = "crossref", "doi", doi.lower()
         url = HOSTS[provider] + "/works/" + quote(value, safe="")
@@ -195,6 +197,113 @@ class OfflineTransport:
         index = self.counts.get(key, 0)
         self.counts[key] = index + 1
         return dict(attempts[min(index, len(attempts) - 1)])
+
+
+def export_metadata(provider, value):
+    """提取已保存 JSON 的最小题录。服务商自己的记录号不能当作 PMID。"""
+    if not isinstance(value, dict) or value.get('error'):
+        raise ValueError('导出记录必须是题录对象')
+
+    def field(obj, key):
+        raw = obj.get(key) if isinstance(obj, dict) else None
+        if raw is None:
+            return ''
+        if type(raw) is int and key in ('id', 'pmid', 'pubYear', 'publication_year'):
+            return str(raw)
+        if not isinstance(raw, str):
+            raise ValueError(f'导出字段类型不符: {key}')
+        return raw.strip()
+
+    def doi(raw):
+        return re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)', '', raw, flags=re.I).strip().lower()
+
+    title, work_doi, pmid = field(value, 'title'), doi(field(value, 'doi')), field(value, 'pmid')
+    notices = []
+    if provider == 'openalex':
+        ids = value.get('ids') or {}
+        if not isinstance(ids, dict):
+            raise ValueError('OpenAlex ids 需要对象')
+        alternate = doi(field(ids, 'doi'))
+        if work_doi and alternate and work_doi != alternate:
+            raise ValueError('OpenAlex DOI 字段冲突')
+        work_doi = work_doi or alternate
+        other_pmid = re.sub(r'^https?://(?:pubmed\.ncbi\.nlm\.nih\.gov/|www\.ncbi\.nlm\.nih\.gov/pubmed/)',
+                            '', field(ids, 'pmid'), flags=re.I).removesuffix('/')
+        title = title or field(value, 'display_name')
+        year = field(value, 'publication_year')
+        authors = value.get('authorships')
+        first = authors[0] if isinstance(authors, list) and authors else None
+        author = field(first.get('author'), 'display_name') if isinstance(first, dict) else ''
+        location = value.get('primary_location')
+        journal = field(location.get('source'), 'display_name') if isinstance(location, dict) else ''
+        if value.get('is_retracted') is True:
+            notices.append({'kind': 'retraction', 'source': 'openalex.is_retracted'})
+    else:
+        other_pmid = field(value, 'id') if value.get('source') == 'MED' else ''
+        year = field(value, 'pubYear')
+        authors = value.get('authorList')
+        names = authors.get('author') if isinstance(authors, dict) else None
+        author = field(names[0], 'fullName') if isinstance(names, list) and names else ''
+        author = author or field(value, 'authorString').split(',')[0].strip().removesuffix('.')
+        info = value.get('journalInfo')
+        journal = field(value, 'journalTitle') or (field(info.get('journal'), 'title') if isinstance(info, dict) else '')
+        pubtypes = value.get('pubTypeList')
+        types = pubtypes.get('pubType') if isinstance(pubtypes, dict) else []
+        for kind in types if isinstance(types, list) else []:
+            if isinstance(kind, str) and kind.casefold() == 'retracted publication':
+                notices.append({'kind': 'retraction', 'source': 'europepmc.pubTypeList'})
+    if pmid and other_pmid and pmid != other_pmid:
+        raise ValueError(f'{provider} PMID 字段冲突')
+    if not (title or work_doi or pmid or other_pmid):
+        raise ValueError(f'无法识别 {provider} 题录')
+    return {'doi': work_doi, 'pmid': pmid or other_pmid, 'title': title,
+            'year': year, 'journal': journal, 'first_author': author}, notices
+
+
+class SavedExport:
+    """索引一个已登记的本地导出；多条命中保留位置，不按排序选第一条。"""
+    def __init__(self, provider, artifact_id, document):
+        if provider not in LOCAL_EXPORTS:
+            raise ValueError('未知离线来源')
+        self.provider, self.artifact_id = provider, artifact_id
+        if isinstance(document, list):
+            items = document
+        elif isinstance(document, dict) and not document.get('error'):
+            if provider == 'openalex':
+                items = document.get('results', [document])
+            else:
+                result_list = document.get('resultList')
+                items = result_list.get('result') if isinstance(result_list, dict) else None
+        else:
+            items = None
+        if not isinstance(items, list):
+            raise ValueError(f'无法识别 {provider} 导出的记录数组')
+        self.records = []
+        self.index = {}
+        for number, value in enumerate(items, 1):
+            actual, notices = export_metadata(provider, value)
+            self.records.append((actual, notices))
+            for key in IDENTIFIERS:
+                if actual[key]:
+                    self.index.setdefault((key, actual[key]), []).append(number)
+
+    def lookup(self, row):
+        source = {'provider': self.provider, 'artifact_id': self.artifact_id}
+        numbers = set()
+        for key, pattern in IDENTIFIERS.items():
+            value = row.get(key, '').strip().lower()
+            if value:
+                if not re.fullmatch(pattern, value):
+                    return source, 'invalid_' + key
+                numbers.update(self.index.get((key, value), []))
+        if not numbers:
+            has_id = any(text(row.get(k)) for k in IDENTIFIERS)
+            return source, 'identifier_not_in_export' if has_id else 'identifier_missing'
+        if len(numbers) > 1:
+            source['candidate_records'] = sorted(numbers)
+            return source, 'ambiguous_identifier'
+        source['record_number'] = numbers.pop()
+        return source, None
 
 
 def extract_publication_notices(query, response):
@@ -361,19 +470,42 @@ def compare(row, actual):
     return status, checks
 
 
+def compare_record(item, row, actual, notices):
+    item['identity_status'], item['fields'] = compare(row, actual)
+    item['differences'] = [field for field in item['fields'] if field['status'] == 'mismatch']
+    item['missing_fields'] = [field['field'] for field in item['fields'] if field['status'] == 'unverified']
+    item['publication_notices'] = notices
+    kinds = {n['kind'] for n in notices}
+    item['retraction_status'] = (
+        'retracted' if 'retraction' in kinds
+        else 'expression_of_concern' if 'expression_of_concern' in kinds
+        else 'is_update_notice_itself' if 'is_update_notice_itself' in kinds
+        else 'erratum_noted' if 'erratum' in kinds
+        else 'no_notice_in_record'
+    )
+
+
 def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", blocked_reason=None):
     """每次失败有留痕；最多2次，仅超时/网络/5xx重试，不将404/429判虚构。"""
     if not 0 < timeout <= 30 or type(max_attempts) is not int or not 1 <= max_attempts <= 2:
         raise ValueError("timeout须>0且≤30秒，max-attempts仅1或2")
     records, sent = [], 0
+    local = isinstance(transport, SavedExport)
+    if local and mode != 'offline':
+        raise ValueError('本地导出只能用于离线核对')
     for row in rows:
-        query, invalid = request_for(row)
+        query, invalid = transport.lookup(row) if local else request_for(row)
         item = {"id": row["id"], "identity_status": "unverified", "fields": [],
                 "attempts": [], "source": query, "checked_at": now(),
-                "evidence_mode": mode, "access_scope": "metadata_only",
+                "evidence_mode": "offline_export" if local else mode, "access_scope": "metadata_only",
                 "claim_support": {"status": "not_assessed", "reason": "题录身份不裁定论断支持关系"}}
         if blocked_reason or invalid or transport is None:
             item["reason"] = blocked_reason or invalid or "offline_no_response"
+            records.append(item)
+            continue
+        if local:
+            actual, notices = transport.records[query['record_number'] - 1]
+            compare_record(item, row, actual, notices)
             records.append(item)
             continue
         response = None
@@ -394,19 +526,8 @@ def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", b
         else:
             try:
                 actual = metadata(query, response.get("body"))
-                item["identity_status"], item["fields"] = compare(row, actual)
-                item["differences"] = [field for field in item["fields"] if field["status"] == "mismatch"]
-                item["missing_fields"] = [field["field"] for field in item["fields"] if field["status"] == "unverified"]
                 notices = extract_publication_notices(query, response.get("body"))
-                item["publication_notices"] = notices
-                kinds = {n["kind"] for n in notices}
-                item["retraction_status"] = (
-                    "retracted" if "retraction" in kinds
-                    else "expression_of_concern" if "expression_of_concern" in kinds
-                    else "is_update_notice_itself" if "is_update_notice_itself" in kinds
-                    else "erratum_noted" if "erratum" in kinds
-                    else "no_notice_in_record"
-                )
+                compare_record(item, row, actual, notices)
             except (ValueError, TypeError, AttributeError):
                 item["reason"] = "unrecognized_or_missing_metadata"
         records.append(item)
@@ -508,9 +629,12 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         snapshots[path] = raw
         inputs.append({"artifact_id": item["id"], "version": item["version"], "sha256": item["sha256"]})
     roles = manifest.get("roles", {"references": "references"})
-    if (not isinstance(roles, dict) or set(roles) - {"references", "responses"}
-            or not text(roles.get("references")) or roles["references"] not in artifacts):
-        raise ValueError("roles.references须指向已登记工件；可选roles.responses")
+    if (not isinstance(roles, dict) or set(roles) - {'references', 'responses'} - LOCAL_EXPORTS
+            or not text(roles.get('references')) or roles['references'] not in artifacts):
+        raise ValueError('roles.references须指向已登记工件；可选responses、openalex或europepmc')
+    providers = LOCAL_EXPORTS.intersection(roles)
+    if providers and (online or len(providers) != 1 or 'responses' in roles):
+        raise ValueError('每次仅核对一个本地导出，不得与--online或responses混用')
     reference = artifacts[roles["references"]]
     path = path_at(root, reference["path"])
     rows = read_references(snapshots[path], path.suffix)
@@ -531,7 +655,14 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         # 离线模式绝不使用调用者传入的网络transport，也不解释输入URL。
         transport = None
         response_id = roles.get("responses")
-        if response_id is not None:
+        if providers:
+            provider = providers.pop()
+            export_id = roles[provider]
+            if not text(export_id) or export_id not in artifacts or export_id == reference['id']:
+                raise ValueError(f'roles.{provider}须指向独立的已登记导出工件')
+            payload = snapshots[path_at(root, artifacts[export_id]['path'])]
+            transport = SavedExport(provider, export_id, load_json(payload))
+        elif response_id is not None:
             if not text(response_id) or response_id not in artifacts:
                 raise ValueError("roles.responses未登记")
             transport = OfflineTransport(load_json(snapshots[path_at(root, artifacts[response_id]["path"])]))
@@ -540,6 +671,9 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
     if manifest_path.read_bytes() != raw_manifest or any(p.read_bytes() != raw for p, raw in snapshots.items()):
         raise ValueError("运行中输入改变，不能生成当前版本检查记录")
     execution = "blocked" if blocked else "completed"
+    if isinstance(transport, SavedExport):
+        report['offline_source'] = transport.provider
+        report['limitations'].append('按本地导出中的 DOI/PMID 比较；不认证采集时间、来源或完整撤稿状态')
     report.update({"inputs": inputs, "execution_status": execution,
                    "applicability": "applicable", "manifest_sha256": sha(raw_manifest),
                    "authorization": {"artifact_id": authorization_id,

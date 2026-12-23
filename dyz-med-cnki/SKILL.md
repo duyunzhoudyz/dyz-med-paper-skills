@@ -120,7 +120,9 @@ description: >-
 
 ## 可重复导入与主题检索
 
-已有 RIS、字面值 BibTeX、NBIB 或 PubMed XML 时，按[文献工具接口](references/literature-cli.md)使用 import_references.py，生成有来源的文献库与每批最多100条的身份核验输入。
+按[文献工具接口](references/literature-cli.md)使用 `import_references.py`。可读 RIS、字面值 BibTeX、NBIB、PubMed XML、知网/万方/维普的指定表格或标签文本，以及 Zotero CSL JSON。生成有来源的本地文献库与每批最多 100 条的身份核验输入。先查 `warnings` 和 `merges`，冲突由作者处理。可选 `--zotero` 仅生成本地题录交换文件，不连接账户。
+
+已有获准保存的 OpenAlex 或 Europe PMC JSON 时，可将其作为 `roles.openalex` 或 `roles.europepmc` 工件交给 `verify_references.py`，分别离线比对。只报告所给文件的字段一致性与撤稿提示。导入不等于执行检索，离线匹配不等于在线核实。
 需要主题检索时可使用 search_pubmed.py，保留完整查询、分页、失败和在线/重放身份；partial 不能声明全量完成。上述任务不扩大到全文阅读。
 
 ## 完成检查

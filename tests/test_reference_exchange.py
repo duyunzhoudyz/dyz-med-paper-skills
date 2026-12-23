@@ -1,0 +1,288 @@
+"""合成题录交换与离线核对；不启动外部进程，不访问数据库或真实账户。"""
+from contextlib import redirect_stderr, redirect_stdout
+import hashlib
+import importlib.util
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def load(name):
+    script = ROOT / 'dyz-med-cnki' / 'scripts' / (name + '.py')
+    spec = importlib.util.spec_from_file_location(name, script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+imports = load('import_references')
+verify = load('verify_references')
+
+
+class ReferenceExchangeTests(unittest.TestCase):
+    def setUp(self):
+        temp = ROOT / '.tmp'
+        folder = tempfile.TemporaryDirectory(dir=temp if temp.is_dir() else None)
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+
+    def put(self, name, content, encoding='utf-8'):
+        path = self.root / name
+        if not isinstance(content, (str, bytes)):
+            content = json.dumps(content, ensure_ascii=False)
+        path.write_bytes(content if isinstance(content, bytes) else content.encode(encoding))
+        return path
+
+    def library(self, paths, *flags, name='out', expected=0):
+        folder = self.root / name
+        args = ['import_references.py', *map(str, paths), '--output-dir', str(folder), *flags]
+        output = io.StringIO()
+        with patch('sys.argv', args), redirect_stdout(output), redirect_stderr(output):
+            try:
+                code = imports.main()
+            except SystemExit as error:
+                code = error.code
+        self.assertEqual(code, expected, output.getvalue())
+        if expected:
+            return
+        return json.loads((folder / 'library.json').read_bytes())
+
+    def test_cnki_gb18030_tagged_records_keep_original_fields_and_position(self):
+        data = ('SrcDatabase-来源库: 期刊\nTitle-题名: 合成研究一\nAuthor-作者: 甲一;乙二;\n'
+                'Source-文献来源: 示例期刊\nYear-年: 2025年\nDOI-DOI: https://doi.org/10.5555/DEMO\n'
+                'Summary-摘要: 样本文本\nSrcDatabase-来源库: 期刊\nTitle-题名: 合成研究二\n'
+                'PubTime-发表时间: 2024-10-20\n').encode('gb18030')
+        path = self.put('导出.txt', data)
+        result = self.library([path], '--source', 'cnki')
+        one, two = result['records']
+        self.assertEqual([one[k] for k in ('title', 'first_author', 'journal', 'year', 'doi')],
+                         ['合成研究一', '甲一', '示例期刊', '2025', '10.5555/demo'])
+        self.assertEqual(two['year'], '2024')
+        self.assertEqual(two['provenance'][0]['record_number'], 2)
+        origin = one['provenance'][0]
+        self.assertEqual(origin['input_sha256'], hashlib.sha256(data).hexdigest())
+        self.assertEqual(origin['raw_fields']['Summary-摘要'], ['样本文本'])
+        self.assertEqual(origin['field_map']['Author-作者'], 'first_author')
+        self.assertEqual(result['inputs'][0]['source'], 'cnki')
+        self.assertEqual(result['inputs'][0]['encoding'], 'gb18030')
+        self.assertEqual(path.read_bytes(), data)
+        batch = (self.root / 'out/identity-batch-001.json').read_bytes()
+        self.assertEqual(len(verify.read_references(batch, '.json')), 2)
+        self.assertNotIn('样本文本', batch.decode('utf-8'))
+
+    def test_wanfang_quoted_csv_with_multiline_text_and_chinese_punctuation(self):
+        path = self.put('万方.csv', '题名,作者,刊名,发表年份,DOI,摘要\r\n"示例,对照",甲，乙,模拟刊,2023,DOI:10.5555/A,"一\r\n二"\r\n', 'utf-8-sig')
+        row = self.library([path], '--source', 'wanfang')['records'][0]
+        self.assertEqual((row['title'], row['first_author'], row['journal'], row['doi']),
+                         ('示例,对照', '甲', '模拟刊', '10.5555/a'))
+        self.assertEqual(row['provenance'][0]['raw_fields']['摘要'], ['一\r\n二'])
+        self.assertEqual(row['identity_status'], 'unverified')
+
+    def test_vip_utf16_tabular_and_noteexpress(self):
+        table = self.put('导出.tsv', '篇名\t作者姓名\t来源期刊\t年,卷(期)\tPMID\n合成乙\t甲、乙\t合成刊\t2024,3(1)\t12345', 'utf-16')
+        tagged = self.put('导出.net', '{Reference Type}: Journal Article\n{Title}: 合成丙\n{Author}: 乙\n{Author}: 甲\n{Journal}: 合成刊\n{Year}: 2022\n')
+        a, b = self.library([table, tagged], '--source', 'vip')['records']
+        self.assertEqual((a['first_author'], a['year'], a['pmid']), ('甲', '2024', '12345'))
+        self.assertEqual((b['title'], b['journal'], b['first_author']), ('合成丙', '合成刊', '乙'))
+        self.assertEqual(b['provenance'][0]['raw_fields']['Author'], ['乙', '甲'])
+
+    def test_refworks_endnote_and_bracket_labels_do_not_guess_accession_as_pmid(self):
+        files = [self.put('ref.txt', 'RT Journal Article\nA1 甲;乙\nT1 甲题\nJF 示例\nYR 2025\nDO 10.5555/X\nRT Journal Article\nT1 乙题\n'),
+                 self.put('end.enw', '%0 Journal Article\n%A Smith, John\n%T 丙题\n%J 刊\n%D 2025\n%M 123456\n%R 10.5555/E\n'),
+                 self.put('标签.txt', '【题名】丁题\n【作者】甲；乙\n【刊名】示例\n【年，卷(期)】2022,3(1)\n')]
+        rows = self.library(files)['records']
+        self.assertEqual([r['title'] for r in rows], ['甲题', '乙题', '丙题', '丁题'])
+        self.assertEqual((rows[0]['year'], rows[0]['first_author']), ('2025', '甲'))
+        self.assertEqual((rows[2]['first_author'], rows[2]['pmid'], rows[2]['doi']), ('Smith, John', '', '10.5555/e'))
+        self.assertEqual(rows[3]['year'], '2022')
+
+    def test_conflicting_aliases_preserved_without_choosing_an_identifier(self):
+        path = self.put('重复字段.txt', '题名：示例\nDOI: 10.5555/one\nDOI: 10.5555/two\n')
+        result = self.library([path])
+        row = result['records'][0]
+        self.assertEqual(row['doi'], '')
+        self.assertEqual(row['provenance'][0]['raw_fields']['DOI'], ['10.5555/one', '10.5555/two'])
+        self.assertIn('FIELD_CONFLICT', {w['code'] for w in result['warnings']})
+        self.assertEqual(result['status'], 'needs_review')
+
+    def test_duplicate_rows_and_conflicting_years_never_silently_merge(self):
+        path = self.put('export.csv', '题名,作者,年,DOI\n合成,甲,2024,10.5555/X\n合成,甲,2025,10.5555/X\n合成,甲,2024,10.5555/X\n')
+        result = self.library([path])
+        self.assertEqual(len(result['records']), 3)
+        self.assertEqual([r['provenance'][0]['record_number'] for r in result['records']], [1, 2, 3])
+        conflict = next(w for w in result['warnings'] if w['code'] == 'IDENTIFIER_CONFLICT')
+        self.assertEqual(conflict['candidate_ids'], ['R000001'])
+        self.assertIn('POSSIBLE_DUPLICATE_REVIEW', {w['code'] for w in result['warnings']})
+        self.assertEqual(result['identity_verification'], 'not_run')
+
+    def test_legacy_merge_keeps_both_origins_and_is_visible(self):
+        a = self.put('a.ris', 'TY  - JOUR\nTI  - Title\nDO  - 10.5555/test\nER  -\n')
+        b = self.put('b.bib', '@article{x,title={Title},doi={10.5555/test},year=2025}')
+        result = imports.import_files([a, b])
+        self.assertEqual(len(result['records']), 1)
+        self.assertEqual(len(result['records'][0]['provenance']), 2)
+        self.assertEqual(result.get('merges', []), [{'id': 'R000001', 'input_sha256': hashlib.sha256(b.read_bytes()).hexdigest(), 'record': 1}])
+        explicit = self.library([a, b], '--source', 'zotero')
+        self.assertEqual(len(explicit['records']), 2)
+
+    def test_declared_ris_keeps_conflicting_identifiers_and_chinese_author_list(self):
+        ris = self.put('source.ris', 'TY  - JOUR\nTI  - 合成中文期刊\nAU  - 甲;乙\nDO  - 10.5555/one\nDO  - 10.5555/two\nER  -\n')
+        data = self.library([ris], '--source', 'cnki', '--zotero')
+        row = data['records'][0]
+        self.assertEqual((row['first_author'], row['doi']), ('甲', ''))
+        self.assertEqual(row['provenance'][0]['raw_fields']['DO'], ['10.5555/one', '10.5555/two'])
+        self.assertEqual(data['warnings'][0]['field'], 'doi')
+        self.assertNotIn('DOI', json.loads((self.root / 'out/zotero.csl.json').read_bytes())[0])
+
+    def test_refworks_optional_and_lowercase_tags_preserve_source_and_pages(self):
+        path = self.put('records.txt', 'RT Journal Article\nT1 合成条目\nA1 甲\nAD \nJF 期刊\nYR 2026\nvo 12\nIS 2\nOP 20-23\n')
+        data = self.library([path], '--source', 'wanfang', '--zotero')
+        self.assertEqual(data['records'][0]['provenance'][0]['raw_fields']['AD'], [''])
+        item = json.loads((self.root / 'out/zotero.csl.json').read_bytes())[0]
+        self.assertEqual((item['volume'], item['issue'], item['page']), ('12', '2', '20-23'))
+
+    def test_invalid_columns_binary_and_too_long_fields_leave_no_output(self):
+        for number, (name, text) in enumerate((('bad.csv', '题名,题名\n甲,乙'), ('bad.csv', '题名,作者\n甲,乙,丙'),
+                                                ('bad.csv', '未知,另一列\n甲,乙'), ('bad.txt', '杂项：无题录'),
+                                                ('bad.csv', b'\xff\x00\xff'), ('bad.csv', '题名\n' + '甲' * 4001))):
+            with self.subTest(case=number):
+                self.library([self.put(name, text)], name=str(number), expected=2)
+                self.assertFalse((self.root / str(number)).exists())
+
+    def test_zotero_csl_local_roundtrip_excludes_private_notes_and_attachments(self):
+        item = {'id': 'local-item', 'type': 'article-journal', 'title': '合成题名', 'container-title': '示例期刊',
+                'author': [{'family': 'Example', 'given': 'A'}, {'literal': '协作组'}],
+                'issued': {'date-parts': [[2024, 10, 8]]}, 'DOI': 'https://doi.org/10.5555/EX', 'PMID': '123456',
+                'volume': '4', 'issue': '2', 'page': '8-10', 'note': '不应导出', 'URL': 'https://example.invalid/private'}
+        path = self.put('条目.json', [item])
+        result = self.library([path], '--source', 'zotero', '--zotero')
+        row = result['records'][0]
+        self.assertEqual(row['provenance'][0]['raw_fields'], item)
+        self.assertEqual((row['first_author'], row['year'], row['doi']), ('Example', '2024', '10.5555/ex'))
+        exported = self.root / 'out/zotero.csl.json'
+        csl = json.loads(exported.read_bytes())[0]
+        self.assertEqual(csl['author'], item['author'])
+        self.assertEqual(csl['issued'], item['issued'])
+        self.assertEqual((csl['volume'], csl['issue'], csl['page']), ('4', '2', '8-10'))
+        self.assertNotIn('URL', csl)
+        self.assertNotIn('note', csl)
+        self.assertEqual(csl['id'], 'R000001')
+        again = self.library([exported], name='again')['records'][0]
+        for field in ('first_author', 'title', 'year', 'doi', 'pmid', 'journal'):
+            self.assertEqual(again[field], row[field])
+        self.library([path], '--zotero', expected=2)
+        self.assertEqual(json.loads(exported.read_bytes())[0], csl)
+
+    def test_chinese_to_zotero_keeps_authors_and_hundred_row_batch_contract(self):
+        data = '题名,作者,年份,刊名\n' + ''.join(f'合成{i},甲;乙,2024,合成刊\n' for i in range(101))
+        result = self.library([self.put('data.csv', data, 'gbk')], '--encoding', 'gbk', '--zotero')
+        csl = json.loads((self.root / 'out/zotero.csl.json').read_bytes())
+        self.assertEqual(len(csl), 101)
+        self.assertEqual(csl[0]['author'], [{'literal': '甲'}, {'literal': '乙'}])
+        self.assertEqual(csl[0]['issued'], {'date-parts': [[2024]]})
+        self.assertEqual(csl[0]['container-title'], '合成刊')
+        self.assertEqual([len(verify.read_references((self.root / 'out' / name).read_bytes(), '.json'))
+                          for name in result['batches']], [100, 1])
+
+    def test_invalid_zotero_data_is_not_reinterpreted_as_a_library(self):
+        for index, value in enumerate(({'references': []}, [{'title': 'X', 'author': 'one'}],
+                                       '[{"title":"X","title":"Y","type":"article"}]',
+                                       [{'type': 'article', 'title': 'X', 'issued': {'date-parts': [[]]}}])):
+            with self.subTest(index=index):
+                self.library([self.put('items.json', value)], name=str(index), expected=2)
+                self.assertFalse((self.root / str(index)).exists())
+
+    def manifest(self, provider, document, rows):
+        refs = self.put('references.json', {'schema_version': '1.0', 'references': rows})
+        saved = self.put('saved.json', document)
+        artifacts = [{'id': key, 'path': p.name, 'version': 'v1', 'sha256': hashlib.sha256(p.read_bytes()).hexdigest()}
+                     for key, p in [('batch', refs), ('saved', saved)]]
+        return self.put('manifest.json', {'artifacts': artifacts, 'roles': {'references': 'batch', provider: 'saved'}})
+
+    def check(self, manifest, expected=0, *flags):
+        output = io.StringIO()
+        args = [str(manifest), '--root', str(self.root), '--report', 'report.json', '--record', 'record.json', '--check-id', 'test', *flags]
+        with patch.object(verify, 'HttpTransport', side_effect=AssertionError('network forbidden')), redirect_stdout(output):
+            code = verify.main(args)
+        self.assertEqual(code, expected, output.getvalue())
+        if code == 2:
+            self.assertFalse((self.root / 'record.json').exists())
+            return
+        report = (self.root / 'report.json').read_bytes()
+        record = json.loads((self.root / 'record.json').read_bytes())['checks'][0]
+        self.assertEqual(record['report']['sha256'], hashlib.sha256(report).hexdigest())
+        self.assertEqual({item['artifact_id'] for item in record['inputs']}, {'batch', 'saved'})
+        data = json.loads(report)
+        self.assertEqual((data['mode'], data['network_requests']), ('offline', 0))
+        self.assertEqual(data['records'][0]['claim_support']['status'], 'not_assessed')
+        self.assertEqual(data['records'][0]['access_scope'], 'metadata_only')
+        return data
+
+    def test_openalex_matches_by_identifier_not_position_and_records_retraction(self):
+        row = {'id': 'R1', 'title': 'Synthetic', 'doi': '10.5555/Study', 'pmid': '123456',
+               'first_author': '甲', 'journal': '刊', 'year': '2024'}
+        work = {'title': 'Synthetic', 'ids': {'doi': 'https://doi.org/10.5555/study', 'pmid': 'https://pubmed.ncbi.nlm.nih.gov/123456/'},
+                'publication_year': 2024, 'authorships': [{'author': {'display_name': '甲'}}],
+                'primary_location': {'source': {'display_name': '刊'}}, 'is_retracted': True}
+        doc = {'results': [{'title': 'Synthetic', 'doi': '10.5555/different'}, work]}
+        result = self.check(self.manifest('openalex', doc, [row]), 4)
+        record = result['records'][0]
+        self.assertEqual(record['identity_status'], 'matched')
+        self.assertEqual(record['source']['provider'], 'openalex')
+        self.assertEqual(record['source']['artifact_id'], 'saved')
+        self.assertEqual(record['source']['record_number'], 2)
+        self.assertEqual(record['attempts'], [])
+        self.assertEqual(record['evidence_mode'], 'offline_export')
+        self.assertEqual(result['integrity_status'], 'retraction_alert')
+
+    def test_europe_pmc_medical_id_only_and_local_differences(self):
+        rows = [{'id': 'A', 'pmid': '111', 'title': '甲', 'first_author': 'Example A', 'year': '2024', 'journal': 'Synthetic'},
+                {'id': 'B', 'doi': '10.5555/b', 'title': '乙'}, {'id': 'C', 'pmid': '333', 'title': '丙'}]
+        doc = {'resultList': {'result': [{'source': 'MED', 'id': '111', 'title': '甲', 'pubYear': '2024', 'journalTitle': 'Synthetic', 'authorString': 'Example A, Demo B.'},
+                                        {'doi': '10.5555/b', 'title': '不同题名'}, {'source': 'PPR', 'id': '333', 'title': '丙'}]}}
+        data = self.check(self.manifest('europepmc', doc, rows), 1)
+        a, b, c = data['records']
+        self.assertEqual(a['identity_status'], 'matched')
+        self.assertEqual(b['differences'][0]['field'], 'title')
+        self.assertEqual(c['identity_status'], 'unverified')
+        self.assertEqual(c['reason'], 'identifier_not_in_export')
+
+    def test_ambiguous_identifiers_missing_title_and_missing_identifier_do_not_pass(self):
+        rows = [{'id': 'A', 'doi': '10.5555/x', 'pmid': '222', 'title': 'Example'},
+                {'id': 'B', 'doi': '10.5555/x', 'title': ''}, {'id': 'C', 'title': 'Example'},
+                {'id': 'D', 'doi': '10.5555/invalid?query=1', 'title': 'Example'}]
+        doc = [{'doi': '10.5555/x', 'title': 'Example'}, {'ids': {'pmid': '222'}, 'title': 'Example'},
+               {'doi': '10.5555/invalid?query=1', 'title': 'Example'}]
+        items = self.check(self.manifest('openalex', doc, rows), 3)['records']
+        self.assertEqual([r['identity_status'] for r in items], ['unverified'] * 4)
+        self.assertEqual(items[0]['source']['candidate_records'], [1, 2])
+        self.assertEqual(items[0]['reason'], 'ambiguous_identifier')
+        self.assertIn('title', items[1]['missing_fields'])
+        self.assertEqual(items[2]['reason'], 'identifier_missing')
+        self.assertEqual(items[3]['reason'], 'invalid_doi')
+
+    def test_saved_export_cannot_be_mixed_with_online_or_unbound_artifacts(self):
+        manifest = self.manifest('openalex', {'results': []}, [{'id': 'R', 'title': '合成'}])
+        self.check(manifest, 2, '--online')
+        doc = json.loads(manifest.read_bytes())
+        doc['roles']['responses'] = 'saved'
+        self.check(self.put('mixed.json', doc), 2)
+        self.put('saved.json', {'results': [{'doi': '10.5555/test'}]})
+        self.check(manifest, 2)
+
+    def test_broken_export_or_inconsistent_aliases_are_not_a_match(self):
+        for provider, doc in [('openalex', {'error': 'not a work'}), ('europepmc', {'resultList': {}}),
+                              ('openalex', {'doi': '10.5555/a', 'ids': {'doi': '10.5555/b'}, 'title': '合成'}),
+                              ('europepmc', {'resultList': {'result': [{'source': 'MED', 'id': '111', 'pmid': '222'}]}})]:
+            with self.subTest(provider=provider, doc=doc):
+                self.check(self.manifest(provider, doc, [{'id': 'R', 'title': '合成', 'doi': '10.5555/a'}]), 2)
+
+
+if __name__ == '__main__':
+    unittest.main()

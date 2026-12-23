@@ -66,7 +66,9 @@ manifest为JSON，含R2同形`artifacts:[{id,path,version,sha256}]`：ID唯一�
 所有引用及输出路径相对于显式`--root`；禁止绝对路径、盘符、反斜杠、空段、`.`、`..`与链接逃逸。
 manifest参数本身相对于调用目录。不要按文件名猜身份，不重命名用户文件。
 
-离线响应须登记为工件并通过roles.responses映射，格式为：
+每次只能选一个离线来源。若使用合法保存的 OpenAlex Works 或 Europe PMC 检索 JSON，将独立工件 ID 填在 `roles.openalex` 或 `roles.europepmc`，不要与 `roles.responses`、`--online` 混用。字段、例子和运行方法见[文献工具接口](../references/literature-cli.md)。报告的 `evidence_mode=offline_export` 仅指本地导出核对，`source.record_number` 是导出数组内从 1 开始的位置。多条候选保留 `candidate_records` 交人工处理。
+
+若使用 Crossref 或 PubMed 固定响应，须登记为工件并通过 `roles.responses` 映射，格式为：
 
 ```json
 {"schema_version":"1.0","responses":[

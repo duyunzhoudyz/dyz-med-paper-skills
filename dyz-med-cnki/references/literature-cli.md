@@ -8,9 +8,63 @@ python "<技能目录>/scripts/import_references.py" input.ris input.bib export.
 
 输出新目录，包含 library.json 与每批最多100条的 identity-batch-XXX.json。后者可直接交给 verify_references.py。前者保存原始字段、输入哈希、记录位置、合并来源和疑似冲突；导入成功不代表题录或全文已核实。
 
-支持 UTF-8 RIS、字面值 BibTeX（嵌套花括号/引号）、PubMed NBIB 与 PubmedArticle XML。BibTeX 宏、字符串拼接与无法识别的格式明确拒绝，使用文献管理器导出字面字段后重试。不执行任何 BibTeX 内容。输入单文件上限20 MB。
+支持 RIS、字面值 BibTeX（嵌套花括号/引号）、PubMed NBIB 与 PubmedArticle XML。拒绝 BibTeX 宏、字符串拼接与无法识别的格式。不执行任何 BibTeX 内容。输入单文件上限 20 MB。默认按 BOM、UTF-8、GB18030 解码，可指定 `--encoding gbk`、`gb18030`、`utf-8`、`utf-8-sig` 或带 BOM 的 `utf-16`。遇乱码请核对原件并重选编码。
 
-相同 DOI/PMID 且无明确冲突才合并；标识符/题名冲突和相同题名年份保留人工复核。题名匹配会忽略大小写、标点和 BibTeX 保护花括号，但保留原始题名与字段；疑似重复仅发提示，不凭题名自动合并。输出顺序稳定，原文件不变。metadata 的导入和身份核验、摘要阅读、全文阅读仍是不同维度。
+不指定来源时，旧格式仍可合并无冲突的相同 DOI/PMID，并在 `merges` 和 `provenance` 逐笔登记。仅题名、年份相同不自动合并。新表格、标签、CSL JSON 或指定了 `--source` 的记录均保留，重号、字段冲突和疑似重复见 `warnings`。同条记录多个 DOI 值不一致时留空该字段，不任选其一。`library.json` 保留本地原始字段，可能含摘要、备注和路径，请按原件权限保管。
+
+## 中文数据库和 Zotero / Chinese exports and Zotero
+
+以下从仓库根目录运行。所有[示例文件](../examples/reference-exchange/)都是合成材料。`--source cnki|wanfang|vip|zotero` 记录用户声明的来源，适用于该次所有输入，不推断来源或登录账户。混合导入不写来源时按 `local` 记录。第一组演示中文题录与 Zotero CSL JSON 往返。第二组故意设置同 DOI 不同年份，会留下三条记录和 `IDENTIFIER_CONFLICT`。
+
+```text
+python -B dyz-med-cnki/scripts/import_references.py dyz-med-cnki/examples/reference-exchange/cnki.txt --source cnki --zotero --output-dir sample-v1
+python -B dyz-med-cnki/scripts/import_references.py sample-v1/zotero.csl.json --source zotero --output-dir sample-zotero
+python -B dyz-med-cnki/scripts/import_references.py dyz-med-cnki/examples/reference-exchange/cnki.txt dyz-med-cnki/examples/reference-exchange/wanfang.csv dyz-med-cnki/examples/reference-exchange/vip.net --output-dir sample-conflict
+```
+
+可读逗号 CSV、制表符 TSV、知网 `Title-题名:` 等标签、中文 `题名：` 或 `【题名】`、NoteExpress `{Title}:`（`.net`）、RefWorks `T1`、EndNote `%T`（`.enw`）等文本。各记录用空行或重复起始标签分开。列名必须唯一且列数一致，至少要有题名、DOI 或 PMID。各平台和年份的导出模板不同，不支持任意引文段落、网页或二进制 Excel。遇不兼容模板请重新导出为上述格式。
+
+| 规范字段 / Field | 支持的常见标签示例 / Examples |
+|---|---|
+| `title` | 题名、篇名、标题、Title-题名、Title、T1、%T |
+| `first_author` | 作者、作者姓名、Author-作者、Author、A1、%A。按分号、中文逗号、顿号等拆分，保留英文姓后的逗号。 |
+| `journal` | 文献来源、来源期刊、刊名、Source-文献来源、Journal、JF、%J |
+| `year` | 年、发表年份、年卷期中的 `年,卷(期)`、Year-年、PubTime-发表时间、YR、%D |
+| `doi`、`pmid` | DOI、DOI-DOI、DO、%R；PMID、PubMed ID。普通平台记录号不算 PMID。 |
+
+每条新格式的 `provenance` 记录原文件、SHA256、从 1 开始的记录序号、`raw_fields` 和实际 `field_map`。Zotero 选择导出格式「CSL JSON」，输入应为条目数组。`--zotero` 额外生成 `zotero.csl.json`，可在本地手动导入。交换范围为题录标识、题名、作者、刊名、日期和可用的卷期页等，使用新库 ID。不携带笔记、附件、网址或账户信息，不保证任意类型和姓名格式无损。未标类型的记录按有无刊名输出为 `article-journal` 或 `article`，请人工核对。
+
+Run the commands above from the repository root with fresh output directories. These synthetic files demonstrate a local Zotero CSL JSON round trip and a deliberate year conflict. `--source` records a declared origin, not a database search. Use CSV/TSV, the tagged text formats above or a Zotero CSL JSON array. Auto-detection tries BOM, UTF-8 and GB18030; use `--encoding gbk` if needed. New records stay separate; inspect `warnings`, `merges` and each source's raw fields before accepting duplicates. Protect `library.json` like the source. The optional CSL file exchanges selected citation fields only, not notes, attachments, accounts or a live library.
+
+## 已保存的响应 / Saved OpenAlex and Europe PMC JSON
+
+每次核对一个获准保存的导出。OpenAlex 接受单个 Work、`results` 数组所在的对象或 Work 数组。Europe PMC 接受 `resultList.result` 所在的检索 JSON 或记录数组。只取 DOI、PMID、题名、发表年、第一作者和刊名做比较。OpenAlex 从 `ids` 读取标识符，Europe PMC 仅将 `source=MED` 的 `id` 视为 PMID。按 DOI/PMID 精确定位，多个候选、不含标识符或缺题名均不能判一致。不同来源分开运行，不能与 `--online` 或 `roles.responses` 同用。
+
+先运行上面的 `sample-v1` 命令，再在仓库根目录用 Python 运行以下片段生成两份清单。正式使用时替换为实际已授权的题录和导出路径、版本，另存原采集日期和来源，不要把哈希当作授权。
+
+```python
+from pathlib import Path
+import hashlib, json
+
+for provider in ('openalex', 'europepmc'):
+    files = {'batch': Path('sample-v1/identity-batch-001.json'),
+             'saved': Path('dyz-med-cnki/examples/reference-exchange') / (provider + '.json')}
+    manifest = {'roles': {'references': 'batch', provider: 'saved'},
+                'artifacts': [{'id': key, 'path': path.as_posix(), 'version': 'synthetic-v1',
+                               'sha256': hashlib.sha256(path.read_bytes()).hexdigest()}
+                              for key, path in files.items()]}
+    with Path('sample-v1', provider + '.json').open('x', encoding='utf-8') as handle:
+        json.dump(manifest, handle)
+```
+
+```text
+python -B dyz-med-cnki/scripts/verify_references.py sample-v1/openalex.json --root . --report sample-v1/oa-report.json --record sample-v1/oa-check.json --check-id oa-1
+python -B dyz-med-cnki/scripts/verify_references.py sample-v1/europepmc.json --root . --report sample-v1/ep-report.json --record sample-v1/ep-check.json --check-id ep-1
+```
+
+合成示例预期 `matched`、`network_requests=0`。字段差异、缺项、候选序号和输入版本见独立报告。只读取导出中明确的撤稿提示（如 OpenAlex `is_retracted=true` 和 Europe PMC `Retracted Publication`）；没有提示不代表未撤稿。退出码 0 为本次范围内字段一致，1 为有差异，2 为输入或执行错误，3 为未核实，4 为字段一致但命中撤稿。详见[核对接口](../templates/search-record-skeleton.md#题录身份核验接口)。
+
+Run the Python snippet after the first import, then the two commands. Each manifest binds one supplied export and a batch of up to 100 references by SHA256. Use `roles.openalex` for an OpenAlex work, a `results` response or an array; use `roles.europepmc` for a Europe PMC `resultList.result` response or an array. Do not combine providers, `responses` or `--online`. Matching uses DOI/PMID, never a title search. Multiple candidates stay unverified. `offline_export` means local comparison only: no requests, no live verification, no full-text or claim assessment. Missing notices do not rule out retraction. Exit codes: 0 matched, 1 mismatch, 2 execution error, 3 unverified, 4 matched with a retraction alert.
 
 ## PubMed 检索
 

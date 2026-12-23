@@ -1,0 +1,10 @@
+{
+  "results": [{
+    "doi": "https://doi.org/10.5555/dyz.synthetic.alpha",
+    "title": "合成题录甲（仅供测试）",
+    "publication_year": 2025,
+    "authorships": [{"author": {"display_name": "示例甲"}}],
+    "primary_location": {"source": {"display_name": "合成教学期刊"}},
+    "is_retracted": false
+  }]
+}

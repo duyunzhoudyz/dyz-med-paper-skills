@@ -1,0 +1,9 @@
+SrcDatabase-来源库: 期刊
+Title-题名: 合成题录甲（仅供测试）
+Author-作者: 示例甲;示例乙;
+Source-文献来源: 合成教学期刊
+Year-年: 2025
+Roll-卷: 1
+Period-期: 2
+Page-页码: 3-5
+DOI-DOI: 10.5555/dyz.synthetic.alpha
