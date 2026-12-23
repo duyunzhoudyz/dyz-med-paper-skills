@@ -111,6 +111,29 @@ class ReferenceExchangeTests(unittest.TestCase):
         self.assertIn('FIELD_CONFLICT', {w['code'] for w in result['warnings']})
         self.assertEqual(result['status'], 'needs_review')
 
+    def test_first_author_and_author_list_agree_without_duplicating_names(self):
+        for i, text in enumerate(('题名,第一作者,作者\n合成,甲,甲;乙', '题名,作者,第一作者\n合成,甲;乙,甲',
+                                  'Title,Authors,First Author\n合成,甲;乙,甲', '题名,作者,第一作者\n合成,,甲')):
+            with self.subTest(text=text):
+                data = self.library([self.put('authors.csv', text)], '--zotero', name=str(i))
+                row = data['records'][0]
+                expected = [{'literal': '甲'}, {'literal': '乙'}] if '甲;乙' in text else [{'literal': '甲'}]
+                self.assertEqual((row['first_author'], row['authors']), ('甲', expected))
+                self.assertEqual(data['warnings'], [])
+                self.assertEqual(json.loads((self.root / str(i) / 'zotero.csl.json').read_bytes())[0]['author'], expected)
+
+    def test_first_author_conflict_preserves_both_fields_without_exporting_a_guess(self):
+        for i, text in enumerate(('题名,第一作者,作者\n合成,乙,甲;乙', '题名,作者,第一作者\n合成,甲;乙,乙')):
+            with self.subTest(text=text):
+                data = self.library([self.put('conflict.csv', text)], '--zotero', name=str(i))
+                row = data['records'][0]
+                self.assertEqual(row['provenance'][0]['raw_fields'], {'题名': ['合成'], '第一作者': ['乙'], '作者': ['甲;乙']})
+                self.assertEqual((data['status'], row['first_author']), ('needs_review', ''))
+                self.assertEqual([(w['code'], w['field']) for w in data['warnings']], [('FIELD_CONFLICT', 'first_author')])
+                folder = self.root / str(i)
+                self.assertEqual(json.loads((folder / data['batches'][0]).read_bytes())['references'][0]['first_author'], '')
+                self.assertNotIn('author', json.loads((folder / 'zotero.csl.json').read_bytes())[0])
+
     def test_duplicate_rows_and_conflicting_years_never_silently_merge(self):
         path = self.put('export.csv', '题名,作者,年,DOI\n合成,甲,2024,10.5555/X\n合成,甲,2025,10.5555/X\n合成,甲,2024,10.5555/X\n')
         result = self.library([path])
@@ -139,6 +162,28 @@ class ReferenceExchangeTests(unittest.TestCase):
         self.assertEqual(row['provenance'][0]['raw_fields']['DO'], ['10.5555/one', '10.5555/two'])
         self.assertEqual(data['warnings'][0]['field'], 'doi')
         self.assertNotIn('DOI', json.loads((self.root / 'out/zotero.csl.json').read_bytes())[0])
+
+    def test_ris_book_type_volume_and_authors_do_not_depend_on_source(self):
+        ris = self.put('book.ris', 'TY  - BOOK\nTI  - 合成专著\nAU  - 甲;乙\nVL  - 7\nDP  - 2025\nER  -\n')
+        for name, flags in [('local', []), ('zotero', ['--source', 'zotero'])]:
+            with self.subTest(source=name):
+                data = self.library([ris], *flags, '--zotero', name=name)
+                row = data['records'][0]
+                self.assertEqual(row['provenance'][0]['source'], name)
+                item = json.loads((self.root / name / 'zotero.csl.json').read_bytes())[0]
+                self.assertEqual((item['type'], item.get('volume')), ('book', '7'))
+                self.assertEqual((row['year'], row['first_author']), ('2025', '甲'))
+                self.assertEqual(item['author'], [{'literal': '甲'}, {'literal': '乙'}])
+
+    def test_legacy_ris_merge_retains_extra_fields_and_stops_on_volume_conflict(self):
+        bib = self.put('one.bib', '@book{x,title={合成},doi={10.5555/a}}')
+        ris = self.put('two.ris', ''.join(f'TY  - BOOK\nTI  - 合成\nDO  - 10.5555/a\nVL  - {n}\nAU  - 甲;乙\nER  -\n' for n in (7, 8)))
+        data = self.library([bib, ris], '--zotero')
+        self.assertEqual([len(r['provenance']) for r in data['records']], [2, 1])
+        self.assertEqual([r['volume'] for r in data['records']], ['7', '8'])
+        self.assertEqual(data['warnings'][0]['fields'], ['volume'])
+        item = json.loads((self.root / 'out/zotero.csl.json').read_bytes())[0]
+        self.assertEqual((item['type'], item['volume'], item['author']), ('book', '7', [{'literal': '甲'}, {'literal': '乙'}]))
 
     def test_refworks_optional_and_lowercase_tags_preserve_source_and_pages(self):
         path = self.put('records.txt', 'RT Journal Article\nT1 合成条目\nA1 甲\nAD \nJF 期刊\nYR 2026\nvo 12\nIS 2\nOP 20-23\n')
@@ -252,6 +297,48 @@ class ReferenceExchangeTests(unittest.TestCase):
         self.assertEqual(b['differences'][0]['field'], 'title')
         self.assertEqual(c['identity_status'], 'unverified')
         self.assertEqual(c['reason'], 'identifier_not_in_export')
+
+    def test_swapped_provider_cannot_hide_an_explicit_retraction(self):
+        row = {'id': 'R', 'title': '合成', 'doi': '10.5555/a'}
+        for provider, wrong, flags in [('openalex', 'europepmc', {'is_retracted': True}),
+                                       ('europepmc', 'openalex', {'source': 'MED', 'pubTypeList': {'pubType': ['Retracted Publication']}})]:
+            value = {'title': '合成', 'doi': '10.5555/a', **flags}
+            correct = verify.verify([row], verify.SavedExport(provider, 'saved', [value]))
+            self.assertEqual((correct['conclusion'], correct['integrity_status']), ('matched', 'retraction_alert'))
+            wrapped = {'results': [value]} if wrong == 'openalex' else {'resultList': {'result': [value]}}
+            for doc in ([value], wrapped):
+                with self.subTest(provider=wrong, doc=doc), self.assertRaises(ValueError):
+                    verify.SavedExport(wrong, 'saved', doc)
+
+    def test_unknown_or_mixed_export_format_and_malformed_notices_are_rejected(self):
+        value = {'title': '合成', 'doi': '10.5555/a'}
+        for provider, doc in [('openalex', value), ('openalex', [value]), ('europepmc', [value]),
+                              ('openalex', [dict(value, is_retracted=False), dict(value, pubType='Retracted Publication')]),
+                              ('openalex', [dict(value, is_retracted='true')]),
+                              ('europepmc', [dict(value, source='MED', pubTypeList={'pubType': [123]})]),
+                              ('europepmc', [dict(value, source='MED', pubType={'type': 'Retracted Publication'})])]:
+            with self.subTest(provider=provider, doc=doc), self.assertRaises(ValueError):
+                verify.SavedExport(provider, 'saved', doc)
+
+    def test_europe_pmc_publication_types_distinguish_originals_notices_and_concerns(self):
+        cases = [({'pubType': 'Journal Article'}, 'no_notice_in_record', None),
+                 ({'pubTypeList': {'pubType': ['Retracted Publication']}}, 'retracted', None),
+                 ({'pubType': 'Journal Article; Retracted Publication'}, 'retracted', None),
+                 ({'pubTypeList': {'pubType': ['Journal Article', 'Retraction of Publication']}}, 'is_update_notice_itself', 'retraction'),
+                 ({'pubType': ['Journal Article; Expression Of Concern']}, 'expression_of_concern', None),
+                 ({'pubTypeList': {'pubType': 'Review; Published Erratum'}}, 'is_update_notice_itself', 'erratum'),
+                 ({'pubType': 'Journal Article', 'pubTypeList': {'pubType': ['Corrected and Republished Article']}}, 'erratum_noted', None),
+                 ({'pubType': ['Erratum']}, 'erratum_noted', None)]
+        rows = [{'id': str(i), 'title': '合成', 'pmid': str(i)} for i in range(1, len(cases) + 1)]
+        items = [{'title': '合成', 'source': 'MED', 'id': row['pmid'], **fields} for row, (fields, _, _) in zip(rows, cases)]
+        report = self.check(self.manifest('europepmc', {'resultList': {'result': items}}, rows), 4)
+        self.assertEqual(report['conclusion'], 'matched')
+        for record, (fields, status, update_kind) in zip(report['records'], cases):
+            with self.subTest(fields=fields):
+                self.assertEqual(record['retraction_status'], status)
+                if update_kind:
+                    self.assertEqual(record['publication_notices'][0]['update_kind'], update_kind)
+        self.assertEqual(len(report['retraction_alerts']), len(cases) - 1)
 
     def test_ambiguous_identifiers_missing_title_and_missing_identifier_do_not_pass(self):
         rows = [{'id': 'A', 'doi': '10.5555/x', 'pmid': '222', 'title': 'Example'},

@@ -165,6 +165,8 @@ def title_key(title):
 
 
 IDENTITY = ('title', 'doi', 'pmid', 'year', 'first_author', 'journal')
+MERGE_FIELDS = (*IDENTITY, 'type', 'volume', 'issue', 'page', 'authors')
+LEGACY_FORMATS = {'ris', 'bibtex', 'nbib', 'pubmed_xml'}
 SOURCES = ('cnki', 'wanfang', 'vip', 'zotero')
 ENCODINGS = ('auto', 'utf-8', 'utf-8-sig', 'utf-16', 'gb18030', 'gbk')
 
@@ -178,9 +180,9 @@ ALIASES = {label(alias): target for target, aliases in {
     'title': ('题名', '标题', '篇名', '文献题名', '中文题名', '中文篇名', 'Title-题名', 'Title', 'TI', 'T1', '%T'),
     'first_author': ('作者', '作者姓名', '第一作者', 'Author-作者', 'Author', 'Authors', 'First Author', 'AU', 'A1', '%A'),
     'journal': ('刊名', '期刊', '期刊名', '期刊名称', '来源期刊', '文献来源', '来源', '中文刊名', 'Source-文献来源',
-                'Source', 'Journal', 'Journal Title', 'Publication Title', 'JO', 'JF', 'T2', '%J'),
+                'Source', 'Journal', 'Journal Title', 'Publication Title', 'JO', 'JF', 'T2', 'JT', 'TA', '%J'),
     'year': ('年', '年份', '发表年份', '发表年', '出版年', '出版年份', '出版日期', '发表日期', '发表时间', '年,卷(期)',
-             'Year-年', 'PubTime-发表时间', 'Year', 'Publication Year', 'PubTime', 'Date', 'PY', 'YR', 'Y1', '%D'),
+             'Year-年', 'PubTime-发表时间', 'Year', 'Publication Year', 'PubTime', 'Date', 'PY', 'YR', 'Y1', 'DP', '%D'),
     'doi': ('DOI', 'DOI-DOI', '数字对象标识符', 'DO', '%R'),
     'pmid': ('PMID', 'PubMed ID'),
     'volume': ('卷', '卷号', 'Roll-卷', 'Volume', 'VL', 'VO', '%V'),
@@ -262,19 +264,20 @@ def mapped_record(fields):
     mapping = {key: ALIASES[label(key)] for key in fields if label(key) in ALIASES}
     if not {'title', 'doi', 'pmid'}.intersection(mapping.values()):
         raise ValueError('No recognized title, DOI or PMID column/label')
-    values = {}
+    values, bylines = {}, []
     for key, target in mapping.items():
-        values.setdefault(target, []).extend(v.strip() for v in fields[key] if v.strip())
+        entries = [v.strip() for v in fields[key] if v.strip()]
+        if target == 'first_author':
+            entries = author_names(entries)
+            # Compare the byline's first name with explicit first authors, never append them to the byline.
+            if entries and label(key) not in {'第一作者', 'firstauthor'}:
+                bylines.append(entries)
+                entries = entries[:1]
+        values.setdefault(target, []).extend(entries)
     row = dict.fromkeys(IDENTITY, '')
     conflicts = []
     for target, entries in values.items():
         if not entries:
-            continue
-        if target == 'first_author':
-            names = author_names(entries)
-            if names:
-                row['first_author'] = names[0]
-                row['authors'] = [{'literal': name} for name in names]
             continue
         if target == 'doi':
             entries = [normalize({'DO': [v]})['doi'] for v in entries]
@@ -284,6 +287,12 @@ def mapped_record(fields):
             conflicts.append(target)
         elif entries:
             row[target] = entries[0]
+    if row['first_author']:
+        names = bylines[0] if bylines else [row['first_author']]
+        if any(other != names for other in bylines):
+            conflicts.append('authors')
+            names = [row['first_author']]
+        row['authors'] = [{'literal': name} for name in names]
     if not any(row[k] for k in ('title', 'doi', 'pmid')) and not conflicts:
         raise ValueError('Record lacks a title and identifiers')
     return row, mapping, conflicts
@@ -401,7 +410,7 @@ def import_files(paths, *, source=None, encoding='auto'):
     if source not in (None, *SOURCES) or encoding not in ENCODINGS:
         raise ValueError('Unsupported source or encoding')
     records, warnings, inputs, merges = [], [], [], []
-    identifiers, titles = {}, set()
+    identifiers, titles, mergeable = {}, set(), set()
     for path in paths:
         with path.open('rb') as handle:
             data = handle.read(20_000_001)
@@ -419,7 +428,7 @@ def import_files(paths, *, source=None, encoding='auto'):
         for index, fields in enumerate(rows, 1):
             origin = {'input_sha256': digest, 'record_number': index, 'raw_fields': fields,
                       'path': str(path), 'format': fmt, 'source': source or 'local'}
-            if fmt in {'table', 'labels'} or (fmt == 'ris' and (source or len(fields.get('DO', [])) > 1)):
+            if fmt in {'table', 'labels', 'ris'}:
                 row, origin['field_map'], conflicts = mapped_record(fields)
             elif fmt == 'csl':
                 row, origin['field_map'], conflicts = csl_record(fields)
@@ -430,20 +439,21 @@ def import_files(paths, *, source=None, encoding='auto'):
             locator = {'record': index, 'input_sha256': digest}
             for field in conflicts:
                 warnings.append({'code': 'FIELD_CONFLICT', 'field': field, **locator})
+            can_merge = not source and not conflicts and fmt in LEGACY_FORMATS
             matches = sorted({n for k in ('doi', 'pmid') if row[k] for n in identifiers.get((k, row[k]), [])})
             if matches:
                 existing = records[matches[0]]
                 candidates = [records[n]['id'] for n in matches]
-                differences = [k for k in IDENTITY if row[k] and existing[k] and
+                differences = [k for k in MERGE_FIELDS if row.get(k) and existing.get(k) and
                                (title_key(row[k]) != title_key(existing[k]) if k == 'title' else row[k] != existing[k])]
                 if len(matches) > 1:
                     warnings.append({'code': 'AMBIGUOUS_IDENTIFIER_MERGE', 'candidate_ids': candidates, **locator})
                 elif differences:
                     warnings.append({'code': 'IDENTIFIER_CONFLICT', 'fields': differences, 'candidate_ids': candidates, **locator})
-                elif not source and 'field_map' not in origin and 'field_map' not in existing['provenance'][0]:
+                elif can_merge and matches[0] in mergeable:
                     # Keep the original RIS/BibTeX/NBIB/XML merge contract, with an explicit audit trail.
-                    for key in IDENTITY:
-                        if not existing[key] and row[key]:
+                    for key in MERGE_FIELDS:
+                        if not existing.get(key) and row.get(key):
                             existing[key] = row[key]
                             if key in ('doi', 'pmid'):
                                 identifiers.setdefault((key, row[key]), []).append(matches[0])
@@ -463,6 +473,8 @@ def import_files(paths, *, source=None, encoding='auto'):
             for k in ('doi', 'pmid'):
                 if row[k]:
                     identifiers.setdefault((k, row[k]), []).append(len(records))
+            if can_merge:
+                mergeable.add(len(records))
             records.append(row)
     return {'schema_version': '1.0', 'status': 'needs_review' if warnings else 'imported', 'merges': merges,
             'inputs': inputs, 'records': records, 'warnings': warnings, 'identity_verification': 'not_run'}

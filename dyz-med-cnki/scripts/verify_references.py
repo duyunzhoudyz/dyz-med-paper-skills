@@ -199,6 +199,25 @@ class OfflineTransport:
         return dict(attempts[min(index, len(attempts) - 1)])
 
 
+def publication_type_notice(raw, source):
+    """PubMed 和 Europe PMC 使用同一组出版类型，通知本身不等于被撤稿原文。"""
+    low = normalize(raw)
+    notice = {'source': source, 'detail': raw}
+    if 'retracted publication' in low:
+        notice['kind'] = 'retraction'
+    elif 'retraction of publication' in low or 'retraction notice' in low or low == 'retraction':
+        notice.update(kind='is_update_notice_itself', update_kind='retraction')
+    elif 'expression of concern' in low:
+        notice['kind'] = 'expression_of_concern'
+    elif 'published erratum' in low:
+        notice.update(kind='is_update_notice_itself', update_kind='erratum')
+    elif 'erratum' in low or 'corrected and republished' in low or low in ('correction', 'corrigendum'):
+        notice['kind'] = 'erratum'
+    else:
+        return None
+    return notice
+
+
 def export_metadata(provider, value):
     """提取已保存 JSON 的最小题录。服务商自己的记录号不能当作 PMID。"""
     if not isinstance(value, dict) or value.get('error'):
@@ -220,7 +239,7 @@ def export_metadata(provider, value):
     title, work_doi, pmid = field(value, 'title'), doi(field(value, 'doi')), field(value, 'pmid')
     notices = []
     if provider == 'openalex':
-        ids = value.get('ids') or {}
+        ids = value.get('ids', {})
         if not isinstance(ids, dict):
             raise ValueError('OpenAlex ids 需要对象')
         alternate = doi(field(ids, 'doi'))
@@ -236,7 +255,9 @@ def export_metadata(provider, value):
         author = field(first.get('author'), 'display_name') if isinstance(first, dict) else ''
         location = value.get('primary_location')
         journal = field(location.get('source'), 'display_name') if isinstance(location, dict) else ''
-        if value.get('is_retracted') is True:
+        if not isinstance(value.get('is_retracted', False), bool):
+            raise ValueError('OpenAlex is_retracted 需要布尔值')
+        if value.get('is_retracted'):
             notices.append({'kind': 'retraction', 'source': 'openalex.is_retracted'})
     else:
         other_pmid = field(value, 'id') if value.get('source') == 'MED' else ''
@@ -247,11 +268,19 @@ def export_metadata(provider, value):
         author = author or field(value, 'authorString').split(',')[0].strip().removesuffix('.')
         info = value.get('journalInfo')
         journal = field(value, 'journalTitle') or (field(info.get('journal'), 'title') if isinstance(info, dict) else '')
-        pubtypes = value.get('pubTypeList')
-        types = pubtypes.get('pubType') if isinstance(pubtypes, dict) else []
-        for kind in types if isinstance(types, list) else []:
-            if isinstance(kind, str) and kind.casefold() == 'retracted publication':
-                notices.append({'kind': 'retraction', 'source': 'europepmc.pubTypeList'})
+        nested = value.get('pubTypeList', {})
+        if not isinstance(nested, dict):
+            raise ValueError('Europe PMC pubTypeList 需要对象')
+        for source, obj in (('europepmc.pubType', value), ('europepmc.pubTypeList', nested)):
+            types = obj.get('pubType', [])
+            if isinstance(types, str):
+                types = [types]
+            if not isinstance(types, list) or not all(isinstance(t, str) for t in types):
+                raise ValueError(f'{source} 出版类型需要字符串或字符串数组')
+            for entry in types:
+                for part in re.split('[;；]', entry):
+                    if notice := publication_type_notice(part.strip(), source):
+                        notices.append(notice)
     if pmid and other_pmid and pmid != other_pmid:
         raise ValueError(f'{provider} PMID 字段冲突')
     if not (title or work_doi or pmid or other_pmid):
@@ -278,14 +307,28 @@ class SavedExport:
             items = None
         if not isinstance(items, list):
             raise ValueError(f'无法识别 {provider} 导出的记录数组')
+        # 公共题名和标识符不能证明来源；同时检查响应外层和记录，防止错套外层漏掉撤稿提示。
+        formats = set()
+        if isinstance(document, dict):
+            if 'results' in document:
+                formats.add('openalex')
+            if 'resultList' in document:
+                formats.add('europepmc')
         self.records = []
         self.index = {}
         for number, value in enumerate(items, 1):
             actual, notices = export_metadata(provider, value)
+            if ({'ids', 'authorships', 'publication_year', 'primary_location', 'is_retracted', 'display_name'}.intersection(value)
+                    or re.fullmatch(r'(?:https?://openalex\.org/)?W\d+', str(value.get('id', '')), re.I)):
+                formats.add('openalex')
+            if {'source', 'pubYear', 'authorList', 'authorString', 'journalTitle', 'journalInfo', 'pubType', 'pubTypeList'}.intersection(value):
+                formats.add('europepmc')
             self.records.append((actual, notices))
             for key in IDENTIFIERS:
                 if actual[key]:
                     self.index.setdefault((key, actual[key]), []).append(number)
+        if formats != {provider}:
+            raise ValueError(f'导出格式与 {provider} 不符或无法确认来源')
 
     def lookup(self, row):
         source = {'provider': self.provider, 'artifact_id': self.artifact_id}
@@ -385,17 +428,8 @@ def extract_publication_notices(query, response):
     pubtypes = value.get("pubtype") or []
     if isinstance(pubtypes, list):
         for pt in pubtypes:
-            low = str(pt).lower()
-            if "retracted publication" in low:
-                notices.append({"kind": "retraction", "source": "pubmed_pubtype", "detail": str(pt)})
-            elif "retraction of publication" in low or "retraction notice" in low:
-                notices.append({"kind": "is_update_notice_itself", "update_kind": "retraction", "source": "pubmed_pubtype", "detail": str(pt)})
-            elif "expression of concern" in low:
-                notices.append({"kind": "expression_of_concern", "source": "pubmed_pubtype", "detail": str(pt)})
-            elif "published erratum" in low:
-                notices.append({"kind": "is_update_notice_itself", "update_kind": "erratum", "source": "pubmed_pubtype", "detail": str(pt)})
-            elif "erratum" in low or "corrected and republished" in low:
-                notices.append({"kind": "erratum", "source": "pubmed_pubtype", "detail": str(pt)})
+            if notice := publication_type_notice(str(pt), 'pubmed_pubtype'):
+                notices.append(notice)
     # Inspect PubMed ESummary references array (reftypes like 'Retraction in', 'Partial retraction in', 'Erratum in').
     for ref in value.get("references") or []:
         if not isinstance(ref, dict):
