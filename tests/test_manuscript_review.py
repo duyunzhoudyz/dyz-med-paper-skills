@@ -155,6 +155,28 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual((review.summarize(self.root, self.doc)['verified_closed'],
                                   report['blind_resolved_count']), (expected, expected))
 
+    def test_quote_boundaries_cannot_establish_a_false_unique_resolution(self):
+        review = load('manuscript-diagnose', 'review_findings')
+        for text, quote, count in [
+                ('HR was 1.85.', 'HR was 1.', 0), ('HR was 1.', 'HR was 1.', 1),
+                ('HR=1，95% CI\n95% CI', '95% CI', 0), ('Dose: 5 mg\nGroup 1\n5 mg', '5 mg', 0),
+                ('Dose: 5 mg\r\nGroup 1\r\n5 mg', '5 mg', 0),
+                ('- ```text\n  5 mg\n  ```\nDose: 0.5 mg', '5 mg', 0),
+                ('1. ~~~\n   5 mg\n   ~~~\nDose: 0.5 mg', 'Dose: 0.5 mg', 1),
+                ('Study 1<br>5 mg', '15 mg', 0), ('Study 1<br/>5 mg', '5 mg', 1),
+                ('<p>Study 1</p><p>5 mg</p>', '15 mg', 0)]:
+            with self.subTest(text=text, quote=quote):
+                self.ms.write_bytes(text.encode())
+                self.doc['manuscript'] = self.ref(self.ms)
+                self.item['quote'] = self.loc = quote
+                self.close()
+                self.verdict['manuscript_sha256'] = self.ref(self.ms)['sha256']
+                self.verdict['verdicts'][0]['blind_check_locator'] = 'quote:' + quote
+                self.responses['responses'][0]['change_locator'] = 'quote:' + quote
+                resolved = revision.reconcile_verdicts(self.verdict, self.responses, self.ms)
+                self.assertEqual((review.summarize(self.root, self.doc)['verified_closed'],
+                                  resolved['blind_resolved_count']), (count, count))
+
     def test_nonmatching_or_absent_response_locator_is_not_resolved(self):
         for loc in (None, 'quote:37 events', 'quote:摘要：事件为 13 例。'):
             with self.subTest(locator=loc):

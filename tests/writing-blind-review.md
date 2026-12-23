@@ -35,7 +35,7 @@ python -B -X utf8 scripts/assess_pilot.py report "$round"
 |---|---|
 | `round_sha256`, `task_id`, `session_id`, `source_locator` | 生成的轮次指纹、对应匿名任务号、独立会话号、可复核的原件定位。Round fingerprint, anonymous task, fresh session, original evidence locator. |
 | `source_sha256` | 无技能组填 `null`，旧版填基线指纹，候选版及全部 G7 任务填候选指纹。Null for no skill, frozen baseline for baseline, candidate for all other tasks. |
-| `input_sha256`, `output_sha256` | 当题输入和首份交付物的原始字节指纹。G4 同题三组输入一致。中断及未交付的输出指纹为 `null`。Input and first-output byte hashes. Same input across arms. No output hash for interruptions or non-delivery. |
+| `input_sha256`, `output_sha256` | 当题输入和首份交付物的原始字节指纹。G4 同题三组输入的原始字节必须一致。现场核查时，G4 不同题目、学生首稿与对应迁移题均不能只改变首尾空白或换行格式。中断及未交付的输出指纹为 `null`。Keep identical input bytes across arms. Padding and line-ending changes do not make a different field case or transfer exercise. No output hash for interruptions or non-delivery. |
 | `origin`, `trace_complete`, `trace`, `input`, `raw_output` | `field` 必填。来源是 `host_export` 或 `human_transcription`，完整原始记录须核实为 `true`。后三项分别引用含输入与输出的原始记录、实际输入、实际输出三个独立文件。输入和已交付的回答均不能是纯空白，且须在原始记录中各占一段互不重叠的内容。即使两者相同，也要出现两次。未交付只核对输入，不填 `raw_output`。For field runs, use a verified complete host export or human transcription with three distinct file references. The input and delivered answer must be nonblank and occupy separate, non-overlapping spans in the trace. Identical texts must appear twice. For non-delivery, only the input span is required. Omit `raw_output` in that case. |
 
 在受控环境中按[真实评测协议](evaluation-protocol.md)另存时间、实际调用和副作用、部署版本及可取得的工具、token 和成本记录。脚本比对分配、指纹和文件内容，不认证宿主身份、日志真伪、人员独立性或医学判断。只填去标识问题和定位，不写姓名、患者信息、账户、原稿或未经批准的日志。

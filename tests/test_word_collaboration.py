@@ -75,6 +75,8 @@ FIELD_END = '<w:r><w:fldChar w:fldCharType="end"/></w:r>'
 MATH = '<m:oMath><m:r><m:t>β</m:t></m:r></m:oMath>'
 PRIOR = '<w:ins w:id="81" w:author="Prior">' + run('已有修订') + '</w:ins>'
 BOLD = '<w:rPr><w:b/><w:lang w:val="en-US"/></w:rPr>'
+DEFAULT_TONE = ('<w:docDefaults><w:rPrDefault><w:rPr><w:rStyle w:val="Tone"/></w:rPr>'
+                '</w:rPrDefault></w:docDefaults>')
 
 
 def make_docx(path, body, comments=None, settings='', image=False, extra=None):
@@ -255,6 +257,31 @@ class WordCollaborationTests(unittest.TestCase):
                 self.assertIn(why, ' '.join(row['restrictions']))
                 self.assertIn(why, (self.root / label / 'changes.md').read_text(encoding='utf-8'))
 
+    def test_nested_table_in_outer_cell_blocks_whole_plan_but_separate_tables_allow_edits(self):
+        first = para(marked(run('原文'), '9'))
+        outer = table(marked(run('旧')))
+        inner = table(run('内表'))
+        actions = [change('原文', '改文', '9'), change('旧', '新')]
+        nested = outer.replace('</w:tc>', inner + '<w:p/></w:tc>', 1)
+        make_docx(self.source, first + nested, note('9') + note())
+        report = self.call('nested-table', actions, apply=True, code=2)
+        self.assertEqual((report['status'], report['outputs']), ('blocked', []))
+        safe, restricted = report['comments']
+        self.assertEqual((safe['status'], restricted['status']), ('blocked', 'blocked'))
+        self.assertFalse(safe['restrictions'])
+        self.assertEqual((restricted['paragraph'], restricted['anchor']), (2, '旧'))
+        self.assertIn('嵌套表格', ' '.join(restricted['restrictions']))
+        self.assertIn('嵌套表格', (self.root / 'nested-table' / 'changes.md').read_text(encoding='utf-8'))
+        self.assertEqual(set(self.cli.word.inspect_docx(self.source.read_bytes())[2]), {'9'})
+
+        make_docx(self.source, first + outer + inner, note('9') + note())
+        report = self.call('separate-tables', actions, apply=True)
+        self.assertEqual([row['status'] for row in report['comments']], ['applied', 'applied'])
+        for name in (CLEAN, TRACKED):
+            xml = extract(self.root / 'separate-tables' / name)[DOC]
+            self.assertIn(run('新').encode(), xml)
+            self.assertIn(inner.encode(), xml)
+
     def test_hidden_or_unresolved_styles_only_deliver_locations(self):
         styled = marked(run('旧', '<w:rPr><w:rStyle w:val="Tone"/></w:rPr>'))
         plain = marked(run('旧'))
@@ -280,6 +307,10 @@ class WordCollaborationTests(unittest.TestCase):
              '<w:rPr><w:specVanish/></w:rPr></w:style>', '隐藏'),
             ('doc-default', para(plain), '<w:docDefaults><w:rPrDefault>' + hidden + '</w:rPrDefault></w:docDefaults>',
              '隐藏'),
+            ('default-ref-hidden', para(plain), DEFAULT_TONE + tone.format(hidden), '隐藏'),
+            ('default-ref-missing', para(plain), DEFAULT_TONE, '样式'),
+            ('default-ref-inherited', para(plain), DEFAULT_TONE + derived + base.format(hidden), '隐藏'),
+            ('default-ref-cycle', para(plain), DEFAULT_TONE + derived + base.format('<w:basedOn w:val="Tone"/>'), '样式'),
             ('table', styled_table, tone.format(hidden).replace('character', 'table'), '隐藏'),
             ('hidden-row', table(plain).replace('<w:tr>', '<w:tr>' + hidden_row), '', '隐藏'),
             ('styled-hidden-row', styled_table, tone.format(hidden_row).replace('character', 'table'), '隐藏'),
@@ -328,14 +359,18 @@ class WordCollaborationTests(unittest.TestCase):
                        '<w:style w:type="character" w:styleId="Tone"><w:basedOn w:val="Base"/>'
                        '<w:hidden/><w:rPr><w:vanish w:val="0"/></w:rPr></w:style>'
                        '<w:style w:type="character" w:styleId="Unused"><w:rPr><w:vanish/></w:rPr></w:style>')
-        styles = baseline.STYLES.replace('</w:styles>', definitions + '</w:styles>')
-        make_docx(self.source, para(marked(run('旧', style))), extra={'word/styles.xml': styles})
-        report = self.call('visible', [change('旧', '新')], apply=True)
-        self.assertEqual(report['comments'][0]['status'], 'applied')
-        for name in (CLEAN, TRACKED):
-            parts = extract(self.root / 'visible' / name)
-            self.assertEqual(parts['word/styles.xml'], styles.encode())
-            self.assertIn(run('新', style).encode(), parts[DOC])
+        for label, formatting, styles in [
+            ('visible', style, baseline.STYLES.replace('</w:styles>', definitions + '</w:styles>')),
+            ('visible-default', '', f'<w:styles xmlns:w="{W[1:-1]}">{DEFAULT_TONE}{definitions}</w:styles>'),
+        ]:
+            with self.subTest(sample=label):
+                make_docx(self.source, para(marked(run('旧', formatting))), extra={'word/styles.xml': styles})
+                report = self.call(label, [change('旧', '新')], apply=True)
+                self.assertEqual(report['comments'][0]['status'], 'applied')
+                for name in (CLEAN, TRACKED):
+                    parts = extract(self.root / label / name)
+                    self.assertEqual(parts['word/styles.xml'], styles.encode())
+                    self.assertIn(run('新', formatting).encode(), parts[DOC])
 
     def test_plan_preview_and_response_do_not_count_as_edits_or_close_comments(self):
         make_docx(self.source, para(marked(run('旧'))) + para(marked(run('新分析'), '9') + MATH), note() + note('9'))

@@ -130,6 +130,7 @@ def state(row, draft=False):
 def validate_runs(base, key, records):
     """Bind de-identified receipts to this allocation, one input per G4 case and one fresh session per run."""
     sessions, inputs, answers = set(), {}, {}
+    materials = {}
     plan = key['plan']
     for group in GROUPS:
         require(records[group].keys() <= set(key[group]), f'unassigned {group} task')
@@ -172,6 +173,9 @@ def validate_runs(base, key, records):
                     if expected is not None:
                         file, data = evidence(base, trace[field])
                         part = data.strip()
+                        # Keep original hashes across arms; padding is not a new task.
+                        if field == 'input':
+                            materials[case] = digest(part.replace(b'\r\n', b'\n'))
                         start = raw.find(part)
                         require(digest(data) == expected and file not in files and start >= 0
                                 and text(part.decode('utf-8-sig', errors='replace')),
@@ -183,6 +187,8 @@ def validate_runs(base, key, records):
                     (input_end, input_last), (output_end, output_last) = spans
                     require(input_end <= output_last or output_end <= input_last,
                             f'{task}: input and raw_output need separate trace spans')
+    if plan['mode'] == 'field':
+        inputs = materials
     writing_inputs = [inputs[c] for c, arm in CASES if arm == 'candidate' and c in inputs]
     require(len(set(writing_inputs)) == len(writing_inputs), 'each writing case requires a distinct input')
     for task, student in key['transfer'].items():

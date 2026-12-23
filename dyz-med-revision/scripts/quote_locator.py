@@ -3,6 +3,11 @@ from html.parser import HTMLParser
 import re
 
 
+BLOCKS = {'p', 'div', 'li', 'section', 'article', 'tr', 'td', 'th', 'blockquote', 'pre',
+          'h1', 'h2', 'h3', 'h4', 'h5', 'h6'}
+NUMBER = re.compile(r'[+−-]?(?:\d+(?:,\d{3})*(?:[.,]\d+)?|\.\d+)(?:[eE][+−-]?\d+)?')
+
+
 class _VisibleHTML(HTMLParser):
     """Extract inline text without treating tag attributes or hidden contents as evidence."""
     def __init__(self):
@@ -11,16 +16,21 @@ class _VisibleHTML(HTMLParser):
         self.parts = []
 
     def handle_starttag(self, tag, attrs):
+        attrs = dict(attrs)
+        hidden = ('hidden' in attrs or tag in ('head', 'script', 'style', 'template', 'title') or
+                  re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b', attrs.get('style') or '', re.I))
+        if not hidden and not self.hidden and (tag in BLOCKS or tag in ('br', 'hr')):
+            self.parts.append(' ')
         if tag in ('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr'):
             return
-        attrs = dict(attrs)
-        if (tag in self.hidden or tag in ('head', 'script', 'style', 'template', 'title') or 'hidden' in attrs
-                or re.search(r'(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b', attrs.get('style') or '', re.I)):
+        if hidden or tag in self.hidden:
             self.hidden.append(tag)
 
     def handle_endtag(self, tag):
         if self.hidden and tag == self.hidden[-1]:
             self.hidden.pop()
+        elif not self.hidden and tag in BLOCKS:
+            self.parts.append(' ')
 
     def handle_data(self, data):
         if not self.hidden:
@@ -34,7 +44,7 @@ def visible_text(text):
     fence = None
     comment = False
     for line in text.split('\n'):
-        marker = re.match(r'^\s*(?:>\s*)*(`{3,}|~{3,})(.*)$', line)
+        marker = re.match(r'^\s*(?:(?:>|(?:[-*+]|\d{1,9}[.)])(?=\s))\s*)*(`{3,}|~{3,})(.*)$', line)
         if fence:
             if marker and marker[1].startswith(fence) and not marker[2].strip():
                 fence = None
@@ -59,6 +69,12 @@ def visible_text(text):
     return '\n'.join(lines)
 
 
+def _cuts_number(text, boundary):
+    # Five characters cover a neighbouring thousands group, decimal point or signed exponent.
+    return any(m.start() < boundary < m.end()
+               for m in NUMBER.finditer(text, max(0, boundary - 5), boundary + 5))
+
+
 def position(text, quote):
     """Return the zero-based offset, -1 for no match, or -2 for ambiguous text."""
     if not quote.strip():
@@ -66,9 +82,7 @@ def position(text, quote):
     start = matched = -1
     while (start := text.find(quote, start + 1)) >= 0:
         end = start + len(quote)
-        if re.match(r'\.?\d', quote) and re.search(r'(?:[\d.+−-]|\d[,，eE])$', text[max(0, start - 2):start]):
-            continue
-        if quote[-1].isdigit() and re.match(r'(?:\d|[.,，]\d|[eE][+−-]?\d)', text[end:end + 3]):
+        if _cuts_number(text, start) or _cuts_number(text, end):
             continue
         if matched != -1:
             return -2

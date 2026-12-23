@@ -276,6 +276,34 @@ class PilotAcceptanceTests(unittest.TestCase):
                 else:
                     self.assertEqual(report['g7']['tasks'][task]['status'], 'succeeded')
 
+    def test_field_materials_differing_only_in_outer_whitespace_are_not_new_cases(self):
+        self.field_draft()
+        first, second = [t for t, item in self.key['outputs'].items() if item['arm'] == 'candidate'][:2]
+        transfer, student = next(iter(self.key['transfer'].items()))
+
+        def submit(group, task, prompt):
+            row = self.run_task(group, task)
+            path = row['evidence']['path']
+            trace = self.load(path)
+            material = self.ref(f'{task}-in.txt', prompt)
+            trace.update(origin='host_export', trace_complete=True, input=material,
+                         input_sha256=material['sha256'], raw_output=self.ref(f'{task}-out.txt', task),
+                         trace=self.ref(f'{task}-trace.txt', f'Input: {prompt}\nOutput: {task}'))
+            row['evidence'] = self.ref(path, json.dumps(trace))
+
+        submit('outputs', first, 'Write about a cohort.')
+        submit('outputs', second, 'Write about a trial.')
+        submit('drafts', student, 'Explain the original results.')
+        submit('transfer', transfer, 'Explain a different table.')
+        self.assertEqual(self.report()['g7']['transfer']['succeeded'], 1)
+        for group, task, duplicate, original in [
+                ('outputs', second, 'Write about a cohort.\r\n', 'Write about a trial.'),
+                ('transfer', transfer, '  Explain the original results.\n', 'Explain a different table.')]:
+            with self.subTest(group=group):
+                submit(group, task, duplicate)
+                self.assertEqual(self.report(code=1)['status'], 'invalid')
+            submit(group, task, original)
+
     def test_field_mode_undelivered_draft_needs_only_the_input_span(self):
         task = self.field_draft()
         row = self.run_task('drafts', task, status='not_delivered')

@@ -148,6 +148,18 @@ class ProtectedSemantics(unittest.TestCase):
                 self.assertNotEqual(hits[0]['source'], hits[0]['target'])
                 self.assertTrue(hits[0]['detail'])
 
+    def test_numbered_groups_follow_the_visit_with_or_without_punctuation(self):
+        for checker in (protect, module('deai', 'compare_protected')):
+            for label in ('1', '10'):
+                source = f'At week 3 group {label} had 12%. At week 3 group 2 had 18%.'
+                with self.subTest(checker=checker.__name__, group=label, change='punctuation'):
+                    control = checker.compare(source, source.replace('week 3', 'week 3,'))
+                    self.assertEqual(control['semantic_status'], 'no_flags')
+                with self.subTest(checker=checker.__name__, group=label, change='swap'):
+                    swapped = f'At week 3 group {label} had 18%. At week 3 group 2 had 12%.'
+                    findings = checker.compare(source, swapped)['semantic_findings']
+                    self.assertIn('GROUP_VALUE_CHANGED', {f['code'] for f in findings})
+
     def test_single_arm_sentences_keep_each_value_with_its_visit_and_group(self):
         source = '第3周A组12%；第3周B组18%；第6周A组18%；第6周B组12%。'
         swapped = '第3周A组18%；第3周B组12%；第6周A组12%；第6周B组18%。'

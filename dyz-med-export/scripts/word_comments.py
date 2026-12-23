@@ -170,12 +170,7 @@ def _style_checker(root):
             defaults[style.get(W + 'type')].append(name if default in ('1', 'true', 'on') else None)
     unknown = '选区样式或继承关系无法唯一核实'
 
-    def check(node, kind):
-        if root.tag != W + 'styles':
-            return unknown
-        if default_limit:
-            return default_limit
-        refs = [e.get(W + 'val') for e in node.findall(f'{node.tag}Pr/{node.tag}Style')] or defaults[kind]
+    def check_refs(refs, kind):
         seen = set()
         while refs:
             name = refs[0]
@@ -190,6 +185,18 @@ def _style_checker(root):
             seen.add(name)
             refs = [e.get(W + 'val') for e in style.findall(W + 'basedOn')]
         return None
+
+    # Document defaults may reference a style declared later in the same part.
+    path = f'{W}docDefaults/{W}rPrDefault/{W}rPr/{W}rStyle'
+    default_limit = default_limit or check_refs([e.get(W + 'val') for e in root.findall(path)], 'character')
+
+    def check(node, kind):
+        if root.tag != W + 'styles':
+            return unknown
+        if default_limit:
+            return default_limit
+        refs = [e.get(W + 'val') for e in node.findall(f'{node.tag}Pr/{node.tag}Style')] or defaults[kind]
+        return check_refs(refs, kind)
 
     return check
 
@@ -215,7 +222,9 @@ def _paragraph_limits(p, parents, in_fields, style_limit):
     for table in (a for a in ancestors if a.tag == W + 'tbl'):
         if reason := style_limit(table, 'table'):
             reasons.append(reason)
-        table_tags = {e.tag for e in table.iter()}
+        table_tags = {e.tag for e in table.iter() if e is not table}
+        if W + 'tbl' in table_tags:
+            reasons.append('存在嵌套表格，只支持单层表格')
         if table_tags.intersection({W + 'gridSpan', W + 'vMerge', W + 'hMerge', W + 'cellMerge'}):
             reasons.append('所在表格含合并单元格')
         if table_tags & REVISION or any(t.endswith('Change') for t in table_tags):

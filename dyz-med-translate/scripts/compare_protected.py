@@ -42,7 +42,7 @@ GROUPS = _aliases({
 })
 # In "week 3 group A", matching "3 group" would mask the visit number and lose the arm.
 GROUP = re.compile(r'(?<![a-z0-9])(?:' + _terms(GROUPS) + r'|group\s+([a-z]|\d+)(?![a-z0-9])|'
-                   r'([a-z]|\d+)\s*(?:组|group\b(?!\s+[a-z]\b))|([a-d])(?=\s*[:=]))', re.ASCII)
+                   r'([a-z]|\d+)\s*(?:组|group\b(?!\s+(?:[a-z]|\d+)\b))|([a-d])(?=\s*[:=]))', re.ASCII)
 UNITS = _aliases({
     'mg': 'mg|毫克', 'g': 'g|克', 'kg': 'kg|千克|公斤', 'μg': 'μg|ug|mcg|微克', 'ng': 'ng|纳克',
     'mL': 'ml|毫升', 'L': 'l|升', 'μL': 'μl|微升', 'mmHg': 'mmhg|毫米汞柱', 'mmol': 'mmol|毫摩尔',
