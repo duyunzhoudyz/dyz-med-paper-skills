@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.1",
+  "artifacts": [
+    {
+      "id": "analysis-results",
+      "version": "v1",
+      "path": "qc/analysis-results.json",
+      "sha256": "de1e04fc08762010268895e1acb663d724ab971157871c99bddc294f5fa30788"
+    },
+    {
+      "id": "reported-values",
+      "version": "v1",
+      "path": "qc/reported-values.json",
+      "sha256": "af129e83f6eada6f574cf40191be9c0ff9a1a3e8d6f58a9e02b7185a2885f239"
+    },
+    {
+      "id": "km-output",
+      "version": "v1",
+      "path": "results/km-results.json",
+      "sha256": "4878cf404c6f053d1e0bfc293effadfda145e51df442e800f124b4a509a0d292"
+    },
+    {
+      "id": "manuscript",
+      "version": "v1",
+      "path": "manuscript/teaching-draft.md",
+      "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+    }
+  ],
+  "checks": [
+    {
+      "id": "km-36m",
+      "scope": {
+        "domain": "result_consistency",
+        "description": "仅核对结构化reported_values清单覆盖的数值和口径；不验证模型及全文"
+      },
+      "inputs": [
+        {
+          "artifact_id": "analysis-results",
+          "version": "v1",
+          "sha256": "de1e04fc08762010268895e1acb663d724ab971157871c99bddc294f5fa30788"
+        },
+        {
+          "artifact_id": "reported-values",
+          "version": "v1",
+          "sha256": "af129e83f6eada6f574cf40191be9c0ff9a1a3e8d6f58a9e02b7185a2885f239"
+        },
+        {
+          "artifact_id": "km-output",
+          "version": "v1",
+          "sha256": "4878cf404c6f053d1e0bfc293effadfda145e51df442e800f124b4a509a0d292"
+        },
+        {
+          "artifact_id": "manuscript",
+          "version": "v1",
+          "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+        }
+      ],
+      "execution_status": "completed",
+      "applicability": "applicable",
+      "domain_result": {
+        "namespace": "result_consistency",
+        "value": "consistent"
+      },
+      "report": {
+        "path": "qc/result-check.json",
+        "sha256": "82cbe06667a92fffb1219b0a6efd5c3bde8e35400bff8eb0edddc82685930370"
+      },
+      "checked_at": "2026-11-22T00:00:00+00:00"
+    }
+  ]
+}

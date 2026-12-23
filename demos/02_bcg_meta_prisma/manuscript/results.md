@@ -23,4 +23,4 @@ Across all 13 trials, DerSimonian-Laird random-effects pooling yielded a risk ra
 
 ## Heterogeneity Exploration and Leave-One-Out Sensitivity
 
-Stratification by latitude explained a substantial share of heterogeneity: high-latitude trials (>=35 deg, k=6) had pooled RR 0.30 (95% CI 0.20–0.44, I2=75.4%), whereas low/mid-latitude trials (<35 deg, k=7) had pooled RR 0.76 (95% CI 0.58–1.00, I2=72.0%). In leave-one-out sensitivity analyses across all 13 trials, the pooled RR ranged from 0.45 to 0.54. [claim:C002] [evidence:E001]
+In an exploratory stratification, high-latitude trials (>=35 deg, k=6) had pooled RR 0.30 (95% CI 0.20–0.44, I2=75.4%), whereas low/mid-latitude trials (<35 deg, k=7) had pooled RR 0.76 (95% CI 0.58–1.00, I2=72.0%). No between-subgroup test or estimate of explained heterogeneity was computed. In leave-one-out sensitivity analyses across all 13 trials, the pooled RR ranged from 0.45 to 0.54. [claim:C002] [evidence:E001]

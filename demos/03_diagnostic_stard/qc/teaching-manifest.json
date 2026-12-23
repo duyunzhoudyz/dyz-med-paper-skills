@@ -1,0 +1,11 @@
+{
+  "schema_version": "1.0",
+  "manuscript": {
+    "path": "manuscript/teaching-draft.md",
+    "sha256": "bf1d8ed43c048ba813f5d4195abf2777bc052245152823033886bb610b473bc2"
+  },
+  "registry": {
+    "path": "qc/teaching-registry.json",
+    "sha256": "ac5e349aca0dd2ecb60ef0acb4b979c270288f7e538b68ce78d718fdd03ecd7b"
+  }
+}

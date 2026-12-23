@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "id": "E001",
+      "path": "results/km-results.json",
+      "sha256": "4878cf404c6f053d1e0bfc293effadfda145e51df442e800f124b4a509a0d292"
+    }
+  ],
+  "claims": [
+    {
+      "id": "C001",
+      "text_sha256": "3f8b6096b8ee7e778d99199f48946b7b60f7ed625c3ad184e1c9d13705ee4012",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "groups.Exposed / groups.Unexposed: n, events, survival_at_ticks[36.0]; log_rank_test.p_value"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C002",
+      "text_sha256": "78e4a14727cfbe854e1472ec427f35321a170355e592b48464f42588119081fe",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "groups.Exposed / groups.Unexposed: n, events, survival_at_ticks[36.0]; log_rank_test.p_value"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C003",
+      "text_sha256": "e381ad5c32d7acd6ff5666d099c0160f93a3475648da5624f9b11aa0a8b4cb86",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "groups.Exposed / groups.Unexposed: n, events, survival_at_ticks[36.0]; log_rank_test.p_value"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    }
+  ]
+}

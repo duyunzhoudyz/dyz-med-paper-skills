@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "id": "E001",
+      "path": "results/meta-analysis-results.json",
+      "sha256": "68aea62c3eb0a5e1a6eb9504f503a13d94e04de788c0330afc867608a9ac624f"
+    }
+  ],
+  "claims": [
+    {
+      "id": "C001",
+      "text_sha256": "f7c8b8b932c3a15067cf401aac9d304bb775430be124d11ceb54cbc26d193fbb",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "overall: k, pooled_rr, ci_95, prediction_interval_95, i2_pct"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C002",
+      "text_sha256": "479e0783675673240edbb177bc604d3abcac9afbb2c9107911ccedba3f324882",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "overall: k, pooled_rr, ci_95, prediction_interval_95, i2_pct"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C003",
+      "text_sha256": "585abc6ceecdd883951603191d749d9720f1c45f9db429644a39fdeeb0abd72d",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "overall: k, pooled_rr, ci_95, prediction_interval_95, i2_pct"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    }
+  ]
+}

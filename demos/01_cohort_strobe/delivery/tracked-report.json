@@ -17,7 +17,7 @@
     }
   ],
   "output": "results-tracked-v1-to-v2.docx",
-  "output_sha256": "36bb7340bba95f5abc9f7747fc00d045718242cf2f95fe5eb37830f30b58753b",
+  "output_sha256": "83dd32954870a8e09421fdb76f0b586b6602bec3fb51b27dbba96eefa435a1d7",
   "revision_nodes": 5,
   "stats": {
     "insertions": 3,

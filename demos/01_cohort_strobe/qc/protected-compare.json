@@ -3,9 +3,109 @@
   "issues": [],
   "semantic_review": "required",
   "phrase_count": 0,
+  "semantic_status": "flagged",
+  "semantic_findings": [
+    {
+      "code": "CAUSAL_STRENGTH_CHANGED",
+      "severity": "critical",
+      "source": [
+        {
+          "line": 5,
+          "sentence": 4,
+          "value": "proof"
+        }
+      ],
+      "target": [
+        {
+          "line": 5,
+          "sentence": 4,
+          "value": "negated proof"
+        }
+      ],
+      "detail": "Association, certainty or causal wording changed. Confirm the intended inference.",
+      "owner": "author",
+      "review_status": "pending"
+    },
+    {
+      "code": "NEGATION_CHANGED",
+      "severity": "critical",
+      "source": [],
+      "target": [
+        {
+          "line": 5,
+          "sentence": 2,
+          "value": "statement"
+        },
+        {
+          "line": 5,
+          "sentence": 4,
+          "value": "proof"
+        }
+      ],
+      "detail": "Negation or its scope changed. Confirm what was absent and in which group.",
+      "owner": "author",
+      "review_status": "pending"
+    },
+    {
+      "code": "SEMANTIC_ALIGNMENT_UNCERTAIN",
+      "severity": "major",
+      "source": [
+        {
+          "line": 1,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 3,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 5,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 5,
+          "sentence": 2,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 5,
+          "sentence": 4,
+          "value": "TIMEPOINT_CHANGED"
+        }
+      ],
+      "target": [
+        {
+          "line": 1,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 3,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 5,
+          "sentence": 1,
+          "value": "unrecognized sentence"
+        },
+        {
+          "line": 5,
+          "sentence": 4,
+          "value": "TIMEPOINT_CHANGED"
+        }
+      ],
+      "detail": "No reliable alignment for the indicated text. Compare it manually or supply confirmed phrase pairs.",
+      "owner": "author",
+      "review_status": "pending"
+    }
+  ],
   "limitations": [
-    "Occurrence comparison cannot detect swapped values, negation, causal strength or semantic equivalence.",
-    "Add explicit phrase pairs for doses, units, timepoints and declarations; review sentence alignment.",
+    "Status covers counts and explicit phrases only. Semantic flags are heuristic, never approval.",
+    "Verify sentence alignment, unsupported terms, model, units and disclosure with the author.",
     "Numeric normalization allows trailing zeros and decimal/scientific notation, not unit conversion."
   ]
 }

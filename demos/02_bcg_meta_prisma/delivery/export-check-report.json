@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0",
+  "status": "generated_review_copy",
+  "created_at": "2026-11-22T00:00:00+00:00",
+  "inputs": [
+    {
+      "path": "qc/teaching-export.json",
+      "sha256": "69adb1fc76883d48ba26f1edfea931ada09223696d5b5cfce7ffab0b507ac2c0"
+    },
+    {
+      "path": "manuscript/teaching-draft.md",
+      "sha256": "4f51e4525a7a78356325e84802768f005b0216ced436d012ba5bc73b5eaff4f8"
+    }
+  ],
+  "output": {
+    "path": "teaching-review.docx",
+    "sha256": "04eb3e16ae4acd8bb4f577aced6a57ecac0b6485e858bd1648b60e0fd65f0345",
+    "bytes": 3031
+  },
+  "warnings": [
+    "INTERNAL_BINDING_MARKERS_OMITTED_FROM_REVIEW_COPY_NOT_VALIDATED_BY_EXPORTER"
+  ],
+  "citations": [],
+  "figures": 0,
+  "visual_review": "not_run",
+  "scientific_acceptance": "not_assessed",
+  "submission_ready": false,
+  "limitations": [
+    "Markdown subset: headings, paragraphs, bold, pipe tables, bound PNG, single citation keys.",
+    "No native tracked changes; numbered references use supplied display strings.",
+    "Anonymous identity-term checking is not a complete anonymization audit."
+  ]
+}

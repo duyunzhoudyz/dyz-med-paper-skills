@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "tool": "audit_manuscript",
+  "checked_at": "2026-11-22T00:00:00+00:00",
+  "status": "consistent",
+  "scientific_acceptance": "not_assessed",
+  "inputs": [
+    {
+      "path": "manuscript/teaching-draft.md",
+      "sha256": "bf1d8ed43c048ba813f5d4195abf2777bc052245152823033886bb610b473bc2"
+    },
+    {
+      "path": "qc/teaching-registry.json",
+      "sha256": "ac5e349aca0dd2ecb60ef0acb4b979c270288f7e538b68ce78d718fdd03ecd7b"
+    },
+    {
+      "path": "results/diagnostic-metrics.json",
+      "sha256": "38eaf9d3963814237a3b41af4a039d644bb95d43ee416ee8d6642f8bcb4b2fc3"
+    }
+  ],
+  "issues": [],
+  "observed_claims": [
+    {
+      "claim_id": "C001",
+      "line": 7,
+      "text_sha256": "d1c94f8318b51fca4d480e3dcc5aa99c1d78bb35f7b271c896b5205c8c43df68"
+    },
+    {
+      "claim_id": "C002",
+      "line": 11,
+      "text_sha256": "57c98f8235877daf661cbc090e877d0fa83ab0dec0fbdeebb145dbe6320910cd"
+    },
+    {
+      "claim_id": "C003",
+      "line": 23,
+      "text_sha256": "d44569e922018ce987cec626b7d2f47d6ace3063af46817ae8b3858a71d730fa"
+    }
+  ],
+  "coverage": {
+    "registered": 3,
+    "observed": 3
+  },
+  "limitations": [
+    "Mechanical binding only; support statuses are author-supplied, not authenticated.",
+    "Unmarked nonnumeric claims and semantic entailment require human review.",
+    "One claim marker per blank-line-delimited Markdown paragraph; tables need explicit scoping."
+  ]
+}

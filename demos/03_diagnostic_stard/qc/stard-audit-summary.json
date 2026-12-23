@@ -1,5 +1,5 @@
 {
-  "tool": "audit_guideline/2.0",
+  "tool": "audit_guideline/2.1",
   "guideline_id": "STARD-2015",
   "guideline_version": "2015",
   "official_main_items": 30,
@@ -10,12 +10,47 @@
   "total_items": 34,
   "applicable_items": 34,
   "counts": {
-    "COVERED": 3,
-    "NOT_APPLICABLE": 0,
+    "COVERED": 2,
     "MISSING": 31,
-    "PARTIAL": 0
+    "NOT_APPLICABLE": 0,
+    "PARTIAL": 1
   },
-  "applicable_coverage_pct": 8.8,
+  "applicable_coverage_pct": 5.9,
+  "coverage_label": "2/34 (5.9%)",
+  "scope_kind": "partial",
+  "scope_item_ids": [
+    "12a",
+    "23",
+    "24"
+  ],
+  "scope_counts": {
+    "COVERED": 2,
+    "MISSING": 0,
+    "NOT_APPLICABLE": 0,
+    "PARTIAL": 1
+  },
+  "scope_applicable_items": 3,
+  "scope_applicable_coverage_pct": 66.7,
+  "scope_coverage_label": "2/3 (66.7%)",
+  "out_of_scope_items": 31,
+  "located_items": 2,
+  "locations": {
+    "23": {
+      "source": "results.md",
+      "sha256": "6236c09d685fa05d3eccffa44d07242f5ef1c3f5ecb0add1059cfa5c235759d0",
+      "status": "located",
+      "line": 5,
+      "kind": "quote"
+    },
+    "24": {
+      "source": "results.md",
+      "sha256": "6236c09d685fa05d3eccffa44d07242f5ef1c3f5ecb0add1059cfa5c235759d0",
+      "status": "located",
+      "line": 5,
+      "kind": "quote"
+    }
+  },
+  "human_review": "not_run",
   "contract_status": "valid",
   "issues": [],
   "warnings": [],

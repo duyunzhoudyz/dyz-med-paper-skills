@@ -7,12 +7,12 @@ bundled scripts (zero hard-coded plot coordinates, zero fabricated RoB 2 judgmen
 Demos generated under --out-dir (default: demos/):
   1. 01_cohort_strobe/     — Observational cohort (exponential survival + administrative censoring at 36m ->
                              PHI check -> Baseline-only Table 1 with multicategory SMD -> Exact KM + Log-rank + Risk Table SVG ->
-                             Evidence audit -> Protected-number preservation -> STROBE-Cohort full 34-subitem audit -> Native Tracked DOCX)
+                             Evidence audit -> Protected-number preservation -> STROBE-Cohort selected items -> Native Tracked DOCX)
   2. 02_bcg_meta_prisma/   — Published BCG 13-trial dataset (Colditz et al., JAMA 1994; metafor::dat.bcg with real latitude & alloc ->
                              DerSimonian-Laird pooling + 95% PI + latitude subgroups + leave-one-out -> Publication Forest SVG ->
-                             Honest allocation-method RoB matrix using `no_information` for unassessed domains -> PRISMA-2020 full 42-subitem audit)
+                             Unassessed risk-of-bias template using `no_information` throughout -> PRISMA-2020 selected items)
   3. 03_diagnostic_stard/  — Diagnostic accuracy cohort (N=300 -> 2x2 table + Wilson 95% CI + PPV/NPV/LR+/LR- + DeLong AUC 95% CI ->
-                             ROC curve SVG -> Evidence audit -> STARD-2015 full 34-subitem audit)
+                             ROC curve SVG -> Evidence audit -> STARD-2015 selected items)
 
 Run:
   python -B scripts/build_demos.py [--out-dir demos] [--timestamp 2026-11-22T00:00:00+00:00]
@@ -52,6 +52,10 @@ guideline = load_mod("dyz-med-guideline/scripts/audit_guideline.py", "demo_guide
 style_chk = load_mod("dyz-med-deai/scripts/style_check.py", "demo_style")
 protect = load_mod("dyz-med-translate/scripts/compare_protected.py", "demo_protect")
 tracked_docx = load_mod("dyz-med-export/scripts/export_tracked_docx.py", "demo_tracked")
+review_docx = load_mod("dyz-med-export/scripts/export_docx.py", "demo_review")
+teaching = load_mod("scripts/build_teaching_pack.py", "demo_teaching")
+diagnose = load_mod('dyz-med-manuscript-diagnose/scripts/review_findings.py', 'demo_diagnose')
+results = load_mod('dyz-med-results/scripts/check_result_consistency.py', 'demo_results')
 
 
 def sha_file(path: Path) -> str:
@@ -155,7 +159,7 @@ def build_demo_01(base: Path, ts: str) -> dict:
         draft_v2,
         d / "delivery/results-tracked-v1-to-v2.docx",
         author="DYZ Demo Author",
-        date_iso="2026-11-22T00:00:00Z",
+        date_iso=ts.replace('+00:00', 'Z'),
         old_name="results-v1.md",
         new_name="results-v2.md",
     )
@@ -169,7 +173,7 @@ def build_demo_01(base: Path, ts: str) -> dict:
     write_json(d / "qc/style-v1.json", style_v1)
     write_json(d / "qc/style-v2.json", style_v2)
 
-    # Protected-number preservation check between v1 and v2 (MUST be consistent!)
+    # Numerical preservation is independent of the deliberate change in causal wording.
     prot_rep = protect.compare(draft_v1, draft_v2)
     write_json(d / "qc/protected-compare.json", prot_rep)
 
@@ -193,21 +197,23 @@ def build_demo_01(base: Path, ts: str) -> dict:
         "manuscript": {"path": "manuscript/results-v2.md", "sha256": sha_file(v2_p)},
         "registry": {"path": "qc/claim-registry.json", "sha256": sha_file(reg_p)},
     })
+    ev_audit['checked_at'] = ts
     write_json(d / "qc/evidence-audit-report.json", ev_audit)
 
-    # STROBE-Cohort full 34-subitem audit (honestly marking only what the demo fragment actually covers)
+    # Scope is the excerpt, not the rest of the checklist.
     strobe = guideline.init_skeleton("STROBE-Cohort", v2_p)
     strobe["checked_at"] = ts
+    strobe["scope_item_ids"] = ["14a", "14b", "14c", "15", "16a"]
     for item in strobe["items"]:
         if item["id"] == "14a":
-            item["status"] = "COVERED"
-            item["evidence"] = "results/table1.md (baseline age, sex, BMI, HbA1c, CKD stage with |SMD|)"
+            item["status"] = "PARTIAL"
+            item["comment"] = "Baseline characteristics are in a separate table, outside this excerpt."
         elif item["id"] == "14b":
-            item["status"] = "COVERED"
-            item["evidence"] = "results/table1.md Missing column (0 missing across baseline variables)"
+            item["status"] = "PARTIAL"
+            item["comment"] = "See the separate Table 1 for missingness; not verified against the excerpt."
         elif item["id"] == "15":
             item["status"] = "COVERED"
-            item["evidence"] = f"manuscript/results-v2.md ({g_exp['events']} vs {g_unexp['events']} events; 36m KM survival) & figures/figure1-km.svg"
+            item["evidence"] = f"quote:{g_exp['events']} outcome events occurred in the exposed group and {g_unexp['events']} in the unexposed group"
         elif item["id"] == "14c":
             item["status"] = "PARTIAL"
             item["comment"] = "Maximum follow-up (36 months) and number-at-risk table reported; median follow-up and total person-years belong in full paper."
@@ -226,9 +232,11 @@ def build_demo_01(base: Path, ts: str) -> dict:
         f"- **Exact KM Survival & Log-rank**: Exposed 36m S={s36_exp:.1f}% ({g_exp['events']} events) vs Unexposed 36m S={s36_unexp:.1f}% ({g_unexp['events']} events), Log-rank P={lr_p:.4f} (`results/km-results.json`)\n"
         f"- **KM SVG (with Number-at-Risk table & 95% CI bands)**: `{km_check['status']}` (`figures/figure1-km.svg`, scope=`{km_check['provenance_scope']}`)\n"
         f"- **Style check findings**: v1={len(style_v1['findings'])} -> v2={len(style_v2['findings'])}\n"
-        f"- **Protected numbers**: `{prot_rep['status']}` (`qc/protected-compare.json`)\n"
+        f"- **Protected numbers**: `{prot_rep['status']}`. Semantic cues: {prot_rep['semantic_status']}. The causal claim was deliberately weakened; author review remains necessary (`qc/protected-compare.json`).\n"
         f"- **Evidence audit**: `{ev_audit['status']}` (`qc/evidence-audit-report.json`)\n"
-        f"- **STROBE-Cohort (34 full subitems)**: `{strobe_summary['contract_status']}` (`qc/strobe-audit-summary.json`)\n"
+        + teaching.scope_note(strobe_summary, 'strobe')
+        + "- [先看，别改：一页体检](qc/first-look.md) · [三处结果对账](qc/result-check.json) · [授权后改写的英文结果](manuscript/results-v2.md)\n"
+        + "- [双语教学稿](manuscript/teaching-draft.md) · [导师体检与修回](qc/mentor-review.md) · [Word 审阅稿](delivery/teaching-review.docx)\n"
         f"- **Native Word tracked changes**: `delivery/results-tracked-v1-to-v2.docx` (`<w:trackRevisions/>` enabled, {tracked_rep['revision_nodes']} coalesced revision nodes, {tracked_rep['sanitization']['internal_markers_stripped']} internal markers stripped)\n",
         encoding="utf-8",
         newline="\n",
@@ -288,26 +296,25 @@ def build_demo_02(base: Path, ts: str) -> dict:
     plotter.generate_with_provenance(fspec, fsvg, csv_path, timestamp=ts)
     fcheck = plotter.check_provenance(fspec, fsvg, csv_path)
 
-    # Honest allocation-based D1 matrix across all 13 trials; unassessed domains explicitly marked `no_information` (never fabricated!)
+    # Allocation labels alone cannot establish RoB 2 eligibility or a domain judgment.
     rob_studies = []
-    for st, *_rest, alloc in trials:
-        d1 = "low" if alloc == "random" else "high"
+    for st, *_ in trials:
         rob_studies.append({
             "label": st,
             "judgments": {
-                "D1": d1,
+                "D1": "no_information",
                 "D2": "no_information",
                 "D3": "no_information",
                 "D4": "no_information",
                 "D5": "no_information",
-                "Overall": "high" if d1 == "high" else "no_information",
+                "Overall": "no_information",
             },
         })
     rob_spec = write_json(d / "results/rob2-spec.json", {
         "kind": "rob2",
-        "title": "Demo 02: Allocation-Based RoB 2 D1 Matrix Across All 13 BCG Trials",
-        "footnote": "D1 mapped from published `alloc` (random=low; alternate/systematic=high). D2–D5 marked (?) no_information because full-text RoB 2 adjudication was not run.",
-        "computed_by": "build_demos/alloc_map",
+        "title": "BCG: Unassessed domains (teaching template only)",
+        "footnote": "No full-text adjudication. Check study design and tool applicability before rating any domain.",
+        "computed_by": "build_demos/unassessed",
         "source_sha256": sha_file(csv_path),
         "studies": rob_studies,
     })
@@ -327,10 +334,11 @@ def build_demo_02(base: Path, ts: str) -> dict:
         f"{ov['prediction_interval_95'][0]:.2f}–{ov['prediction_interval_95'][1]:.2f}), with substantial heterogeneity "
         f"(I2 = {ov['i2_pct']:.1f}%, Q = {ov['q_stat']:.2f}, tau2 = {ov['tau2']:.4f}). [claim:C001] [evidence:E001]\n\n"
         "## Heterogeneity Exploration and Leave-One-Out Sensitivity\n\n"
-        f"Stratification by latitude explained a substantial share of heterogeneity: high-latitude trials (>=35 deg, k={sub_hi['k']}) "
+        f"In an exploratory stratification, high-latitude trials (>=35 deg, k={sub_hi['k']}) "
         f"had pooled RR {sub_hi['pooled_rr']:.2f} (95% CI {sub_hi['ci_95'][0]:.2f}–{sub_hi['ci_95'][1]:.2f}, I2={sub_hi['i2_pct']:.1f}%), "
         f"whereas low/mid-latitude trials (<35 deg, k={sub_lo['k']}) had pooled RR {sub_lo['pooled_rr']:.2f} "
         f"(95% CI {sub_lo['ci_95'][0]:.2f}–{sub_lo['ci_95'][1]:.2f}, I2={sub_lo['i2_pct']:.1f}%). "
+        "No between-subgroup test or estimate of explained heterogeneity was computed. "
         f"In leave-one-out sensitivity analyses across all 13 trials, the pooled RR ranged from {min(loo_rrs):.2f} to {max(loo_rrs):.2f}. [claim:C002] [evidence:E001]\n"
     )
     ms_p = d / "manuscript/results.md"
@@ -339,38 +347,40 @@ def build_demo_02(base: Path, ts: str) -> dict:
 
     prisma = guideline.init_skeleton("PRISMA-2020", ms_p)
     prisma["checked_at"] = ts
+    prisma["scope_item_ids"] = ["12", "18", "19", "20b", "20c", "20d"]
     for item in prisma["items"]:
         if item["id"] == "12":
             item["status"] = "COVERED"
-            item["evidence"] = "results/meta-analysis-results.json (log Risk Ratio effect measure)"
+            item["evidence"] = "quote:Risk Ratio (95% CI)"
         elif item["id"] == "19":
             item["status"] = "COVERED"
-            item["evidence"] = "results/study-results-table.md & manuscript/results.md (all 13 studies n/N and RR with 95% CI)"
+            item["evidence"] = "quote:Study | Treatment (n/N) | Control (n/N)"
         elif item["id"] == "20b":
             item["status"] = "COVERED"
-            item["evidence"] = "manuscript/results.md para 1 & figures/figure1-bcg-forest.svg (pooled RR, 95% CI, 95% PI, Q, tau2, I2)"
+            item["evidence"] = "quote:DerSimonian-Laird random-effects pooling yielded a risk ratio"
         elif item["id"] == "20c":
             item["status"] = "COVERED"
-            item["evidence"] = "manuscript/results.md para 2 (latitude subgroup analysis >=35 deg vs <35 deg)"
+            item["evidence"] = "quote:In an exploratory stratification, high-latitude trials"
         elif item["id"] == "20d":
             item["status"] = "COVERED"
-            item["evidence"] = "manuscript/results.md para 2 & results/meta-analysis-results.json leave_one_out"
+            item["evidence"] = "quote:In leave-one-out sensitivity analyses across all 13 trials"
         elif item["id"] == "18":
-            item["status"] = "PARTIAL"
-            item["comment"] = "D1 allocation risk plotted for all 13 trials from published `alloc`; D2–D5 require full-text dual-reviewer RoB 2 adjudication."
+            item["status"] = "MISSING"
+            item["comment"] = "Risk of bias was not assessed. Confirm study design, tool applicability and independent full-text judgments."
     write_json(d / "qc/prisma-audit-input.json", prisma)
     prisma_sum = guideline.evaluate_audit(prisma, ms_p)
     write_json(d / "qc/prisma-audit-summary.json", prisma_sum)
 
     (d / "README.md").write_text(
         "# Demo 02: BCG Meta-Analysis Workflow (PRISMA-2020)\n\n"
-        "- **Data source**: Colditz et al., *JAMA* 1994 (13 trials, exact `metafor::dat.bcg` 2×2 counts, latitude `ablat`, and `alloc`).\n"
+        "- **Data source**: Colditz et al., *JAMA* 1994 (13 trials, `metafor::dat.bcg` 2×2 counts, latitude `ablat`, and `alloc`). Existing dataset only; no new search or full-text review. No test of subgroup differences.\n"
         f"- **Pooled RR (DL)**: {ov['pooled_rr']:.3f} (95% CI {ov['ci_95'][0]:.3f}–{ov['ci_95'][1]:.3f}; 95% PI {ov['prediction_interval_95'][0]:.2f}–{ov['prediction_interval_95'][1]:.2f}), I²={ov['i2_pct']:.1f}%\n"
         f"- **Latitude subgroups**: ≥35° RR={sub_hi['pooled_rr']:.2f} (I²={sub_hi['i2_pct']:.1f}%) vs <35° RR={sub_lo['pooled_rr']:.2f} (I²={sub_lo['i2_pct']:.1f}%)\n"
         f"- **Leave-one-out range**: RR {min(loo_rrs):.2f}–{max(loo_rrs):.2f}\n"
         f"- **Forest SVG provenance**: `{fcheck['status']}` (`figures/figure1-bcg-forest.svg`, scope=`{fcheck['provenance_scope']}`)\n"
-        "- **RoB 2 D1 matrix (all 13 trials, D2–D5 explicitly `no_information`)**: `figures/figure2-rob2.svg`\n"
-        f"- **PRISMA-2020 (42 full subitems)**: `{prisma_sum['contract_status']}` (`qc/prisma-audit-summary.json`)\n",
+        "- **Risk of bias**: unassessed in every domain. The figure is a blank teaching template.\n"
+        + teaching.scope_note(prisma_sum, 'prisma')
+        + "- [双语教学稿](manuscript/teaching-draft.md) · [导师体检与修回](qc/mentor-review.md) · [Word 审阅稿](delivery/teaching-review.docx)\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -415,7 +425,7 @@ def build_demo_03(base: Path, ts: str) -> dict:
     ms_text = (
         "# Diagnostic Accuracy Results (STARD-2015 Demo)\n\n"
         "## Cross-Tabulation and Accuracy Estimates\n\n"
-        f"Full 2x2 cross-tabulation (TP={cm['tp']}, FP={cm['fp']}, FN={cm['fn']}, TN={cm['tn']}) and metric intervals are reported in Table 1 (`results/confusion-and-metrics.md`) and Figure 1 (`figures/figure1-roc.svg`). "
+        f"Full 2x2 cross-tabulation (TP={cm['tp']}, FP={cm['fp']}, FN={cm['fn']}, TN={cm['tn']}) and metric intervals are reported in Table 1 (`results/confusion-and-metrics.md`). Figure 1 shows the ROC curve (`figures/figure1-roc.svg`). "
         f"Among {diag_res['input']['n']} evaluated cases (prevalence {diag_res['prevalence']*100:.1f}%; {cm['tp']+cm['fn']} reference-positive, "
         f"{cm['tn']+cm['fp']} reference-negative), the index test at the prespecified 0.50 cut-off achieved sensitivity "
         f"{diag_res['sensitivity']*100:.1f}% (95% CI {diag_res['sensitivity_wilson_95ci'][0]*100:.1f}%–{diag_res['sensitivity_wilson_95ci'][1]*100:.1f}%), "
@@ -446,20 +456,22 @@ def build_demo_03(base: Path, ts: str) -> dict:
         "manuscript": {"path": "manuscript/results.md", "sha256": sha_file(ms_p)},
         "registry": {"path": "qc/claim-registry.json", "sha256": sha_file(reg_p)},
     })
+    ev_audit['checked_at'] = ts
     write_json(d / "qc/evidence-audit-report.json", ev_audit)
 
     stard = guideline.init_skeleton("STARD-2015", ms_p)
     stard["checked_at"] = ts
+    stard["scope_item_ids"] = ["12a", "23", "24"]
     for item in stard["items"]:
         if item["id"] == "12a":
-            item["status"] = "COVERED"
-            item["evidence"] = "results/diagnostic-metrics.json (prespecified_threshold=0.50)"
+            item["status"] = "PARTIAL"
+            item["comment"] = "The simulation cutoff is stated but there is no clinical rationale for this threshold."
         elif item["id"] == "23":
             item["status"] = "COVERED"
-            item["evidence"] = "manuscript/results.md & results/confusion-and-metrics.md (full 2x2 cross-tabulation)"
+            item["evidence"] = "quote:Full 2x2 cross-tabulation"
         elif item["id"] == "24":
             item["status"] = "COVERED"
-            item["evidence"] = "manuscript/results.md & figures/figure1-roc.svg (Sens/Spec/PPV/NPV Wilson 95% CIs, LR+/LR-, DeLong AUC 95% CI)"
+            item["evidence"] = "quote:and DeLong ROC-AUC"
     write_json(d / "qc/stard-audit-input.json", stard)
     stard_sum = guideline.evaluate_audit(stard, ms_p)
     write_json(d / "qc/stard-audit-summary.json", stard_sum)
@@ -471,7 +483,8 @@ def build_demo_03(base: Path, ts: str) -> dict:
         f"- **Accuracy metrics**: Sens={diag_res['sensitivity']*100:.1f}%, Spec={diag_res['specificity']*100:.1f}%, PPV={diag_res['ppv']*100:.1f}%, NPV={diag_res['npv']*100:.1f}%, AUC={diag_res['roc_auc']:.3f} (95% CI {diag_res['roc_auc_delong_95ci'][0]:.3f}–{diag_res['roc_auc_delong_95ci'][1]:.3f})\n"
         f"- **ROC SVG provenance**: `{roc_check['status']}` (`figures/figure1-roc.svg`, scope=`{roc_check['provenance_scope']}`)\n"
         f"- **Evidence audit**: `{ev_audit['status']}` (`qc/evidence-audit-report.json`)\n"
-        f"- **STARD-2015 (34 full subitems)**: `{stard_sum['contract_status']}` (`qc/stard-audit-summary.json`)\n",
+        + teaching.scope_note(stard_sum, 'stard')
+        + "- [双语教学稿](manuscript/teaching-draft.md) · [导师体检与修回](qc/mentor-review.md) · [Word 审阅稿](delivery/teaching-review.docx)\n",
         encoding="utf-8",
         newline="\n",
     )
@@ -494,14 +507,24 @@ def main(argv: list[str] | None = None) -> int:
             build_demo_03(demos_root, args.timestamp),
         ],
     }
+    for item, label in zip(summary['demos'], ('strobe', 'prisma', 'stard')):
+        folder = demos_root / item['demo']
+        report = json.loads((folder / f'qc/{label}-audit-summary.json').read_bytes())
+        item.pop(label)
+        item['reporting'] = teaching.scope_summary(report)
+        teaching.build(folder, label, args.timestamp, audit_ms, review_docx)
+        if label == 'strobe':
+            teaching.cohort_review(folder, args.timestamp, diagnose, results, write_json, sha_file)
     write_json(demos_root / "summary.json", summary)
     (demos_root / "README.md").write_text(
-        "# End-to-End Reproducible Demos\n\n"
-        "以下 3 套端到端演示全部由 `python -B scripts/build_demos.py` 在纯 Python 标准库环境下零依赖计算生成（零硬编码曲线坐标、零虚构偏倚评判）：\n\n"
+        "# 可复现教学案例 / Reproducible teaching cases\n\n"
+        "在新的空目录运行 `python -B scripts/build_demos.py --out-dir .tmp/my-demos`。点击案例打开双语摘要、英文教学全文、导师意见、来源记录及 Word 审阅稿。\n\n"
+        "以下规范仅核对结果摘录中的选定条目，不代表全文合规或完成专家审阅。BCG 是既有汇总数据再分析，不是新完成的系统综述。\n\n"
+        "Selected reporting items only. No clinical certification, Word visual review or new systematic search.\n\n"
         "| Demo | 研究类型 | 数据来源说明 | 覆盖工具链 |\n"
         "|---|---|---|---|\n"
         "| [01_cohort_strobe](01_cohort_strobe/README.md) | 观察性队列（STROBE-Cohort 34 子项） | 固定随机种子合成生存队列（N=240，无真实患者） | PHI 扫描 → 纯基线 Table 1 (多分类 SMD) → 真实 KM+Log-rank+风险表 SVG → 风格检查 → 保护数一致校验 → 证据审计 → STROBE-Cohort → Word 原生修订稿 |\n"
-        "| [02_bcg_meta_prisma](02_bcg_meta_prisma/README.md) | 系统综述/Meta（PRISMA-2020 42 子项） | Colditz et al., *JAMA* 1994 公开 13 项 BCG 试验数据（含真实纬度与分配方式） | DL 合并+95% PI+纬度亚组+留一法 → 发表级森林图 SVG → 全 13 项诚实 D1/no_information RoB2 图 → PRISMA-2020 |\n"
+        "| [02_bcg_meta_prisma](02_bcg_meta_prisma/README.md) | 系统综述/Meta（PRISMA-2020 42 子项） | Colditz et al., *JAMA* 1994 公开 13 项 BCG 试验数据（含真实纬度与分配方式） | DL 合并+95% PI+纬度亚组+留一法 → 发表级森林图 SVG → 13 项偏倚未评价示意图 → PRISMA-2020 |\n"
         "| [03_diagnostic_stard](03_diagnostic_stard/README.md) | 诊断准确性（STARD-2015 34 子项） | 固定随机种子合成诊断队列（N=300，无真实患者） | 2×2 表 + Wilson 95% CI + PPV/NPV/LR + DeLong AUC 95% CI → ROC 曲线 SVG → 证据审计 → STARD-2015 |\n",
         encoding="utf-8",
         newline="\n",

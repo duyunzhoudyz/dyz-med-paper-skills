@@ -1,0 +1,28 @@
+{
+  "manuscript": {
+    "path": "manuscript/results-v1.md",
+    "sha256": "003dd25177786cda5d22d426a0e51b1031351b524b999ab3ff668d50b8692e14"
+  },
+  "findings": [
+    {
+      "id": "STROBE-01",
+      "severity": "critical",
+      "location": "Results · Baseline Characteristics and Follow-up",
+      "quote": "which proves exposure prevented events",
+      "source": {
+        "path": "results/km-results.json",
+        "sha256": "4878cf404c6f053d1e0bfc293effadfda145e51df442e800f124b4a509a0d292"
+      },
+      "source_locator": "\"log_rank_test\": {",
+      "impact": "未调整的生存曲线比较无法证明预防效果。",
+      "action": "请确认是否仅描述未调整关联。不要把曲线检验写成单个时间点的检验。",
+      "owner_role": "作者和统计审阅者",
+      "recheck": "核对研究设计、调整情况和修改后原句。"
+    }
+  ],
+  "not_run": [
+    "调整分析",
+    "临床重要性判断",
+    "独立复核"
+  ]
+}

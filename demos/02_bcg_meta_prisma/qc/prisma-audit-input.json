@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "guideline_id": "PRISMA-2020",
   "guideline_version": "2020",
   "official_main_items": 27,
@@ -8,7 +8,7 @@
   "official_url": "https://www.prisma-statement.org/prisma-2020-checklist",
   "manuscript": {
     "path": "results.md",
-    "sha256": "0a6b47d6b584294329082456d5e0d0020835df3edda04fa828eb505cf13a673b"
+    "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c"
   },
   "checked_at": "2026-11-22T00:00:00+00:00",
   "items": [
@@ -60,7 +60,7 @@
     {
       "id": "6",
       "section": "Methods",
-      "topic": "All databases, registers, websites, organizations, reference lists and dates last searched",
+      "topic": "List every source consulted (databases, registers, websites, organisations, reference lists and others) and its last search or consultation date",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -78,7 +78,7 @@
     {
       "id": "8",
       "section": "Methods",
-      "topic": "Selection process: how many reviewers, independence, automation tools",
+      "topic": "Explain selection decisions, number of screeners per record and report, independence and any automation used",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -87,7 +87,7 @@
     {
       "id": "9",
       "section": "Methods",
-      "topic": "Data collection process: reviewers, independence, obtaining/confirming data",
+      "topic": "Explain data collection per report, reviewer count and independence, how data were obtained or checked with investigators, and any automation",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -96,7 +96,7 @@
     {
       "id": "10a",
       "section": "Methods",
-      "topic": "List and define all outcomes for which data were sought",
+      "topic": "Define every outcome sought; state whether all compatible measures, time points and analyses were sought per study, or explain the result selection method",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -114,7 +114,7 @@
     {
       "id": "11",
       "section": "Methods",
-      "topic": "Study risk of bias assessment tool, reviewers, independence",
+      "topic": "Describe study bias assessment methods and tools, number and independence of reviewers per study and any automation",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -125,7 +125,7 @@
       "section": "Methods",
       "topic": "Effect measures specified for each outcome",
       "status": "COVERED",
-      "evidence": "results/meta-analysis-results.json (log Risk Ratio effect measure)",
+      "evidence": "quote:Risk Ratio (95% CI)",
       "comment": "",
       "suggested_fix": ""
     },
@@ -141,7 +141,7 @@
     {
       "id": "13b",
       "section": "Methods",
-      "topic": "Methods required to prepare data for synthesis (handling missing summary stats, conversions)",
+      "topic": "Describe preparation for presentation or synthesis, including any handling of missing statistics and data conversions",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -159,7 +159,7 @@
     {
       "id": "13d",
       "section": "Methods",
-      "topic": "Methods used to synthesize results and rationale (meta-analysis model, heterogeneity estimator, software)",
+      "topic": "Explain synthesis methods and choices; for meta-analysis describe models, how heterogeneity was detected and quantified, and software",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -204,7 +204,7 @@
     {
       "id": "16a",
       "section": "Results",
-      "topic": "Results of search and selection process from identification to inclusion (with PRISMA flow diagram)",
+      "topic": "Report the search and selection counts from identified records to included studies, preferably in a flow diagram",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -232,17 +232,17 @@
       "id": "18",
       "section": "Results",
       "topic": "Present assessments of risk of bias for each included study",
-      "status": "PARTIAL",
+      "status": "MISSING",
       "evidence": "",
-      "comment": "D1 allocation risk plotted for all 13 trials from published `alloc`; D2–D5 require full-text dual-reviewer RoB 2 adjudication.",
+      "comment": "Risk of bias was not assessed. Confirm study design, tool applicability and independent full-text judgments.",
       "suggested_fix": ""
     },
     {
       "id": "19",
       "section": "Results",
-      "topic": "For all outcomes, present summary statistics per group and effect estimate with precision for each study",
+      "topic": "For each outcome and study give group summaries where applicable, plus estimated effect and precision; prefer structured tables or plots",
       "status": "COVERED",
-      "evidence": "results/study-results-table.md & manuscript/results.md (all 13 studies n/N and RR with 95% CI)",
+      "evidence": "quote:Study | Treatment (n/N) | Control (n/N)",
       "comment": "",
       "suggested_fix": ""
     },
@@ -258,9 +258,9 @@
     {
       "id": "20b",
       "section": "Results",
-      "topic": "Present results of all statistical syntheses (summary estimate, precision, heterogeneity measures)",
+      "topic": "Report all statistical syntheses; for each meta-analysis give the pooled estimate, precision and heterogeneity; for group comparisons give the effect direction",
       "status": "COVERED",
-      "evidence": "manuscript/results.md para 1 & figures/figure1-bcg-forest.svg (pooled RR, 95% CI, 95% PI, Q, tau2, I2)",
+      "evidence": "quote:DerSimonian-Laird random-effects pooling yielded a risk ratio",
       "comment": "",
       "suggested_fix": ""
     },
@@ -269,23 +269,23 @@
       "section": "Results",
       "topic": "Present results of all investigations of possible causes of heterogeneity",
       "status": "COVERED",
-      "evidence": "manuscript/results.md para 2 (latitude subgroup analysis >=35 deg vs <35 deg)",
+      "evidence": "quote:In an exploratory stratification, high-latitude trials",
       "comment": "",
       "suggested_fix": ""
     },
     {
       "id": "20d",
       "section": "Results",
-      "topic": "Present results of all sensitivity analyses conducted",
+      "topic": "Present all sensitivity analyses of the robustness of synthesised results",
       "status": "COVERED",
-      "evidence": "manuscript/results.md para 2 & results/meta-analysis-results.json leave_one_out",
+      "evidence": "quote:In leave-one-out sensitivity analyses across all 13 trials",
       "comment": "",
       "suggested_fix": ""
     },
     {
       "id": "21",
       "section": "Results",
-      "topic": "Present assessments of risk of bias due to missing results for each synthesis",
+      "topic": "Give reporting-bias assessments for missing results for each synthesis assessed",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -294,7 +294,7 @@
     {
       "id": "22",
       "section": "Results",
-      "topic": "Present assessments of certainty/confidence in body of evidence for each outcome",
+      "topic": "Give certainty assessments for the body of evidence for each outcome assessed",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -384,11 +384,19 @@
     {
       "id": "27",
       "section": "Other",
-      "topic": "Report availability of data, analytic code, templates, and other materials",
+      "topic": "State which collection templates, extracted data, analysis data, code and other materials are public and where to find them",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
       "suggested_fix": ""
     }
+  ],
+  "scope_item_ids": [
+    "12",
+    "18",
+    "19",
+    "20b",
+    "20c",
+    "20d"
   ]
 }

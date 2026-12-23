@@ -2,10 +2,10 @@
   "tool": "plot_clinical_svg/2.0",
   "generated_at": "2026-11-22T00:00:00+00:00",
   "kind": "rob2",
-  "computed_by": "build_demos/alloc_map",
+  "computed_by": "build_demos/unassessed",
   "spec": {
     "path": "rob2-spec.json",
-    "sha256": "1850dd19cc149864ac43372362845518e75827e0ef2af8c06eafef8e5c748321"
+    "sha256": "0e75e02cbbc91b59499c551ebb956735af0b27d147003ed4e45982ecd0be68f4"
   },
   "source_data": {
     "path": "bcg_trials_colditz1994.csv",
@@ -13,7 +13,7 @@
   },
   "output": {
     "path": "figure2-rob2.svg",
-    "sha256": "cfbe83feca2bcf7c9d98c4f9b5c8bb5691ee82a07a0b9ea8b01bcea8b60fda9b"
+    "sha256": "84446a6ffac1983494fae2c1762ddcf1baf65b2a3b79cbba505b63a1a05a2d4d"
   },
   "provenance_scope": "hash_and_computation_bound"
 }

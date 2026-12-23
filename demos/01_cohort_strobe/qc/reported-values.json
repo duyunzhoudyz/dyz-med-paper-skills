@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0",
+  "reported_values": [
+    {
+      "id": "摘要-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Abstract-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Results-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "摘要-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Abstract-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Results-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    }
+  ]
+}

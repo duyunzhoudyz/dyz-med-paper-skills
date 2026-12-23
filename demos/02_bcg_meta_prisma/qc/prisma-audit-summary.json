@@ -1,5 +1,5 @@
 {
-  "tool": "audit_guideline/2.0",
+  "tool": "audit_guideline/2.1",
   "guideline_id": "PRISMA-2020",
   "guideline_version": "2020",
   "official_main_items": 27,
@@ -11,11 +11,70 @@
   "applicable_items": 42,
   "counts": {
     "COVERED": 5,
+    "MISSING": 37,
     "NOT_APPLICABLE": 0,
-    "MISSING": 36,
-    "PARTIAL": 1
+    "PARTIAL": 0
   },
   "applicable_coverage_pct": 11.9,
+  "coverage_label": "5/42 (11.9%)",
+  "scope_kind": "partial",
+  "scope_item_ids": [
+    "12",
+    "18",
+    "19",
+    "20b",
+    "20c",
+    "20d"
+  ],
+  "scope_counts": {
+    "COVERED": 5,
+    "MISSING": 1,
+    "NOT_APPLICABLE": 0,
+    "PARTIAL": 0
+  },
+  "scope_applicable_items": 6,
+  "scope_applicable_coverage_pct": 83.3,
+  "scope_coverage_label": "5/6 (83.3%)",
+  "out_of_scope_items": 36,
+  "located_items": 5,
+  "locations": {
+    "12": {
+      "source": "results.md",
+      "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c",
+      "status": "located",
+      "line": 5,
+      "kind": "quote"
+    },
+    "19": {
+      "source": "results.md",
+      "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c",
+      "status": "located",
+      "line": 5,
+      "kind": "quote"
+    },
+    "20b": {
+      "source": "results.md",
+      "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c",
+      "status": "located",
+      "line": 22,
+      "kind": "quote"
+    },
+    "20c": {
+      "source": "results.md",
+      "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c",
+      "status": "located",
+      "line": 26,
+      "kind": "quote"
+    },
+    "20d": {
+      "source": "results.md",
+      "sha256": "e5f5da30cc24fa2290a0c30951e216c75cb47393dfbd6a909680ab7c7f843e0c",
+      "status": "located",
+      "line": 26,
+      "kind": "quote"
+    }
+  },
+  "human_review": "not_run",
   "contract_status": "valid",
   "issues": [],
   "warnings": [],

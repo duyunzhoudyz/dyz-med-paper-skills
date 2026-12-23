@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "guideline_id": "STROBE-Cohort",
   "guideline_version": "2007 (v4, Cohort)",
   "official_main_items": 22,
@@ -24,7 +24,7 @@
     {
       "id": "1b",
       "section": "Title/Abstract",
-      "topic": "Informative and balanced summary of what was done and found",
+      "topic": "In the abstract, give a balanced, informative account of the work and findings",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -42,7 +42,7 @@
     {
       "id": "3",
       "section": "Introduction",
-      "topic": "Specific objectives including prespecified hypotheses",
+      "topic": "State the specific objectives and any prespecified hypotheses",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -60,7 +60,7 @@
     {
       "id": "5",
       "section": "Methods",
-      "topic": "Setting, locations, and relevant dates (recruitment, exposure, follow-up, data collection)",
+      "topic": "Setting, locations and relevant periods for recruitment, exposure, follow-up and data collection",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -79,6 +79,7 @@
       "id": "6b",
       "section": "Methods",
       "topic": "Cohort (matched): matching criteria and number of exposed and unexposed",
+      "applicability": "Matched cohorts only",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -87,7 +88,7 @@
     {
       "id": "7",
       "section": "Methods",
-      "topic": "Clearly define outcomes, exposures, predictors, potential confounders, effect modifiers, diagnostic criteria",
+      "topic": "Define all outcomes, exposures, predictors, potential confounders and effect modifiers; include diagnostic criteria where applicable",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -96,7 +97,7 @@
     {
       "id": "8",
       "section": "Methods",
-      "topic": "Data sources and measurement details; comparability of assessment methods across groups",
+      "topic": "For each variable, describe its data source and measurement method; compare methods across groups if more than one; report separately for exposed and unexposed groups",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -123,7 +124,7 @@
     {
       "id": "11",
       "section": "Methods",
-      "topic": "Handling of quantitative variables and rationale for groupings",
+      "topic": "Explain how quantitative variables were analysed and, if grouped, which groupings were chosen and why",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -132,7 +133,7 @@
     {
       "id": "12a",
       "section": "Methods",
-      "topic": "All statistical methods including those used to control for confounding",
+      "topic": "Describe all statistical methods, including control of confounding",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -141,7 +142,7 @@
     {
       "id": "12b",
       "section": "Methods",
-      "topic": "Methods used to examine subgroups and interactions",
+      "topic": "Describe methods used for any subgroup and interaction analyses",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -150,7 +151,7 @@
     {
       "id": "12c",
       "section": "Methods",
-      "topic": "How missing data were addressed",
+      "topic": "Explain how missing data were handled",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -159,7 +160,8 @@
     {
       "id": "12d",
       "section": "Methods",
-      "topic": "Cohort: explain how loss to follow-up was addressed",
+      "topic": "If applicable, explain how losses to follow-up were handled",
+      "applicability": "When applicable",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -177,7 +179,7 @@
     {
       "id": "13a",
       "section": "Results",
-      "topic": "Numbers of individuals at each stage (potentially eligible, examined, confirmed, included, followed up, analysed)",
+      "topic": "Numbers of individuals at each stage (potentially eligible, examined, confirmed, included, followed up, analysed); report separately for exposed and unexposed groups",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -186,7 +188,7 @@
     {
       "id": "13b",
       "section": "Results",
-      "topic": "Reasons for non-participation at each stage",
+      "topic": "Give reasons for non-participation at each stage; report separately for exposed and unexposed groups",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -195,7 +197,7 @@
     {
       "id": "13c",
       "section": "Results",
-      "topic": "Consider use of a flow diagram",
+      "topic": "Consider a participant flow diagram; report separately for exposed and unexposed groups",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -204,25 +206,25 @@
     {
       "id": "14a",
       "section": "Results",
-      "topic": "Characteristics of study participants and information on exposures and confounders",
-      "status": "COVERED",
-      "evidence": "results/table1.md (baseline age, sex, BMI, HbA1c, CKD stage with |SMD|)",
-      "comment": "",
+      "topic": "Report participant characteristics, exposures and potential confounders; report separately for exposed and unexposed groups",
+      "status": "PARTIAL",
+      "evidence": "",
+      "comment": "Baseline characteristics are in a separate table, outside this excerpt.",
       "suggested_fix": ""
     },
     {
       "id": "14b",
       "section": "Results",
-      "topic": "Number of participants with missing data for each variable of interest",
-      "status": "COVERED",
-      "evidence": "results/table1.md Missing column (0 missing across baseline variables)",
-      "comment": "",
+      "topic": "Count participants with missing data for each variable of interest; report separately for exposed and unexposed groups",
+      "status": "PARTIAL",
+      "evidence": "",
+      "comment": "See the separate Table 1 for missingness; not verified against the excerpt.",
       "suggested_fix": ""
     },
     {
       "id": "14c",
       "section": "Results",
-      "topic": "Cohort: summarize follow-up time (e.g., average and total amount)",
+      "topic": "Cohort: summarize follow-up time (e.g., average and total amount); report separately for exposed and unexposed groups",
       "status": "PARTIAL",
       "evidence": "",
       "comment": "Maximum follow-up (36 months) and number-at-risk table reported; median follow-up and total person-years belong in full paper.",
@@ -231,16 +233,16 @@
     {
       "id": "15",
       "section": "Results",
-      "topic": "Cohort: numbers of outcome events or summary measures over time",
+      "topic": "Cohort: numbers of outcome events or summary measures over time; report separately for exposed and unexposed groups",
       "status": "COVERED",
-      "evidence": "manuscript/results-v2.md (13 vs 37 events; 36m KM survival) & figures/figure1-km.svg",
+      "evidence": "quote:13 outcome events occurred in the exposed group and 37 in the unexposed group",
       "comment": "",
       "suggested_fix": ""
     },
     {
       "id": "16a",
       "section": "Results",
-      "topic": "Unadjusted and confounder-adjusted estimates with precision (e.g., 95% CI); list adjusted confounders and rationale",
+      "topic": "Report unadjusted and, where relevant, adjusted estimates with precision (e.g., 95% CI); identify adjusted confounders and justify their inclusion",
       "status": "PARTIAL",
       "evidence": "",
       "comment": "Unadjusted KM survival and log-rank P reported; confounder-adjusted multivariable Cox HR requires full clinical model.",
@@ -249,7 +251,8 @@
     {
       "id": "16b",
       "section": "Results",
-      "topic": "Category boundaries when continuous variables were categorized",
+      "topic": "Give category boundaries for continuous variables that were grouped",
+      "applicability": "When continuous variables were categorised",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -258,7 +261,8 @@
     {
       "id": "16c",
       "section": "Results",
-      "topic": "Consider translating relative risk estimates into absolute risk for meaningful time period",
+      "topic": "Where relevant, consider converting relative risks to absolute risks over a meaningful period",
+      "applicability": "Where relevant",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -267,7 +271,7 @@
     {
       "id": "17",
       "section": "Results",
-      "topic": "Report other analyses done (subgroups, interactions, sensitivity analyses)",
+      "topic": "Report other analyses actually conducted, e.g., subgroup, interaction and sensitivity analyses",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -285,7 +289,7 @@
     {
       "id": "19",
       "section": "Discussion",
-      "topic": "Discuss limitations taking into account sources of bias or imprecision (direction and magnitude)",
+      "topic": "Explain limitations, including bias and imprecision; discuss direction and magnitude of potential bias",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -294,7 +298,7 @@
     {
       "id": "20",
       "section": "Discussion",
-      "topic": "Cautious overall interpretation considering objectives, limitations, multiplicity, similar studies",
+      "topic": "Interpret cautiously in light of the objectives, limitations, multiple analyses, similar studies and other relevant evidence",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -312,11 +316,18 @@
     {
       "id": "22",
       "section": "Other",
-      "topic": "Source of funding and role of funders for present study and original study if applicable",
+      "topic": "Describe funding and funder roles for this study and, where relevant, the original study",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
       "suggested_fix": ""
     }
+  ],
+  "scope_item_ids": [
+    "14a",
+    "14b",
+    "14c",
+    "15",
+    "16a"
   ]
 }

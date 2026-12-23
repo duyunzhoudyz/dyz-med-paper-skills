@@ -1,0 +1,253 @@
+{
+  "conclusion": "consistent",
+  "differences": [],
+  "unverified": [],
+  "matched_values": [
+    {
+      "claim_id": "摘要-Exposed",
+      "analysis_id": "Exposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      }
+    },
+    {
+      "claim_id": "Abstract-Exposed",
+      "analysis_id": "Exposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      }
+    },
+    {
+      "claim_id": "Results-Exposed",
+      "analysis_id": "Exposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      }
+    },
+    {
+      "claim_id": "摘要-Unexposed",
+      "analysis_id": "Unexposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      }
+    },
+    {
+      "claim_id": "Abstract-Unexposed",
+      "analysis_id": "Unexposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      }
+    },
+    {
+      "claim_id": "Results-Unexposed",
+      "analysis_id": "Unexposed",
+      "field": "estimate",
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      }
+    }
+  ],
+  "reported_items": [
+    {
+      "id": "摘要-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Abstract-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Results-Exposed",
+      "analysis_id": "Exposed",
+      "context": {
+        "population": "synthetic cohort: Exposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      },
+      "values": {
+        "estimate": {
+          "value": "88.7",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "摘要-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "摘要"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Abstract-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Abstract"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    },
+    {
+      "id": "Results-Unexposed",
+      "analysis_id": "Unexposed",
+      "context": {
+        "population": "synthetic cohort: Unexposed",
+        "outcome": "event-free survival",
+        "timepoint": "36 months",
+        "groups": null,
+        "effect_scale": "Kaplan-Meier probability",
+        "unit": "percent"
+      },
+      "locator": {
+        "artifact_id": "manuscript",
+        "location": "Results"
+      },
+      "values": {
+        "estimate": {
+          "value": "68.2",
+          "precision": {
+            "places": 1,
+            "mode": "half_even"
+          }
+        }
+      }
+    }
+  ],
+  "coverage": {
+    "reported_items": 6,
+    "matched_values": 6,
+    "referenced_analyses": [
+      "Exposed",
+      "Unexposed"
+    ],
+    "unreported_analyses": []
+  },
+  "limitations": [
+    "仅核对显式结构化清单；不证明人工摘录完整或定位语义真实",
+    "不解析任意Word/PDF、不核验模型适用性、不推断无效或因果",
+    "不转换HR/OR/RR，不以P值与CI的算术关系否定合法不同口径"
+  ],
+  "tool": "check_result_consistency",
+  "execution_status": "completed",
+  "applicability": "applicable",
+  "inputs": [
+    {
+      "artifact_id": "analysis-results",
+      "version": "v1",
+      "sha256": "de1e04fc08762010268895e1acb663d724ab971157871c99bddc294f5fa30788"
+    },
+    {
+      "artifact_id": "reported-values",
+      "version": "v1",
+      "sha256": "af129e83f6eada6f574cf40191be9c0ff9a1a3e8d6f58a9e02b7185a2885f239"
+    },
+    {
+      "artifact_id": "km-output",
+      "version": "v1",
+      "sha256": "4878cf404c6f053d1e0bfc293effadfda145e51df442e800f124b4a509a0d292"
+    },
+    {
+      "artifact_id": "manuscript",
+      "version": "v1",
+      "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+    }
+  ],
+  "manifest_sha256": "f0b0fcc91867f543383ed0e88959eaf520b28d09046e9a24a1d9a2c5e743d204"
+}

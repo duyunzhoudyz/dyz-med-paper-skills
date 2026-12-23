@@ -1,0 +1,48 @@
+{
+  "schema_version": "1.0",
+  "sources": [
+    {
+      "id": "E001",
+      "path": "results/diagnostic-metrics.json",
+      "sha256": "38eaf9d3963814237a3b41af4a039d644bb95d43ee416ee8d6642f8bcb4b2fc3"
+    }
+  ],
+  "claims": [
+    {
+      "id": "C001",
+      "text_sha256": "d1c94f8318b51fca4d480e3dcc5aa99c1d78bb35f7b271c896b5205c8c43df68",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "input.n, prespecified_threshold, confusion_matrix, sensitivity_wilson_95ci, specificity_wilson_95ci, roc_auc, roc_auc_delong_95ci"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C002",
+      "text_sha256": "57c98f8235877daf661cbc090e877d0fa83ab0dec0fbdeebb145dbe6320910cd",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "input.n, prespecified_threshold, confusion_matrix, sensitivity_wilson_95ci, specificity_wilson_95ci, roc_auc, roc_auc_delong_95ci"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    },
+    {
+      "id": "C003",
+      "text_sha256": "d44569e922018ce987cec626b7d2f47d6ace3063af46817ae8b3858a71d730fa",
+      "evidence_ids": [
+        "E001"
+      ],
+      "source_locators": {
+        "E001": "input.n, prespecified_threshold, confusion_matrix, sensitivity_wilson_95ci, specificity_wilson_95ci, roc_auc, roc_auc_delong_95ci"
+      },
+      "support_status": "SUPPORTED",
+      "reason": "Numerical fields rendered from the named teaching output only; interpretation not reviewed."
+    }
+  ]
+}

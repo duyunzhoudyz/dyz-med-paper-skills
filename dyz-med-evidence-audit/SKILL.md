@@ -44,6 +44,7 @@ description: >-
 每条论断保留稳定 ID、稿件位置、原句、来源类型和标识符，另行记录：
 
 - 题录身份核验：实际核对的字段、结果与依据；未完成或有冲突时明确说明；
+- 撤稿与更新提示：单列撤稿、关注声明、勘误或被引对象本身是更新通知的情况。记录中没有提示不等于确认未撤稿；
 - 访问范围与核实层级：实际读到的全文、摘要、数据或未取得内容及原因；
 - 来源定位：页码、章节、表格、图、摘要段或本地数据文件路径，未取得时注明缺失，不编造；
 - 支持裁定：只采用下述六类，并记录理由与处理动作。
@@ -105,6 +106,9 @@ description: >-
 
 需要核对实际 Markdown 与论断矩阵时，按[正文绑定接口](references/manuscript-cli.md)运行随包 audit_manuscript.py。
 它检查文本变动、遗漏与孤儿引用，不代替六类支持关系判断；无需为普通对话审计强制建立项目。
+引用外部文献时，可在来源中声明 `citation`，并按论断填写 `citation_checks`。分别记录题录身份、撤稿提示、实际阅读范围、声称核实的范围、短引文和人工裁定时的整稿哈希。脚本只在已绑定的本地文本中定位唯一短引文，不替人确认阅读、撤稿状态或医学充分性。
+
+For cited literature, use the optional `citation` and `citation_checks` fields in the [offline audit guide](references/manuscript-cli.md). A unique quote locates text only. Keep the author's support decision separate and reassess it after a draft change.
 
 ## 输出
 
@@ -115,7 +119,7 @@ description: >-
 - `paper/evidence/unsupported-claims.md`
 - `paper/evidence/search-record.md`（仅在实际补充检索时）
 
-矩阵至少包含：ID、稿件位置、论断、来源、题录身份核验、访问范围与核实层级、来源定位、六类支持裁定、理由和建议处理。
+矩阵至少包含：ID、稿件版本与位置、论断、来源、题录身份核验、撤稿提示、访问范围与核实层级、来源定位、六类支持裁定、理由和建议处理。
 快速视图使用相同字段语义、ID、定位和处理要求，不另建事实来源。
 
 ## 验收标准

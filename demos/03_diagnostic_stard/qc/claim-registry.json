@@ -10,7 +10,7 @@
   "claims": [
     {
       "id": "C001",
-      "text_sha256": "5bff3a94590670ab8a6f7774cc74a09e4555536fdbdbf83f1fca2d2fbf6325e0",
+      "text_sha256": "0a7e49ac0ec8cd4057bbd7be682a848bde8625d5327eb9b5d614f26bb17c89ee",
       "evidence_ids": [
         "E001"
       ],

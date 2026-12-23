@@ -1,5 +1,5 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.1",
   "guideline_id": "STARD-2015",
   "guideline_version": "2015",
   "official_main_items": 30,
@@ -8,14 +8,14 @@
   "official_url": "https://www.equator-network.org/reporting-guidelines/stard/",
   "manuscript": {
     "path": "results.md",
-    "sha256": "cb7d98e7d72a3e7c628c7da9f1d252c25229fc02f61439f5ceba661134baf14e"
+    "sha256": "6236c09d685fa05d3eccffa44d07242f5ef1c3f5ecb0add1059cfa5c235759d0"
   },
   "checked_at": "2026-11-22T00:00:00+00:00",
   "items": [
     {
       "id": "1",
       "section": "Title/Abstract",
-      "topic": "Identification as a study of diagnostic accuracy using at least one measure of accuracy",
+      "topic": "Identify a diagnostic accuracy study in the title or abstract with at least one accuracy measure",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -24,7 +24,7 @@
     {
       "id": "2",
       "section": "Abstract",
-      "topic": "Structured summary of study design, methods, results, and conclusions",
+      "topic": "Structured summary of design, methods, findings and conclusions; consult STARD for Abstracts",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -51,7 +51,7 @@
     {
       "id": "5",
       "section": "Methods",
-      "topic": "Whether data collection was planned before (prospective) or after (retrospective) tests were performed",
+      "topic": "State whether data collection was planned before or after the index test and reference standard were performed",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -124,15 +124,15 @@
       "id": "12a",
       "section": "Methods",
       "topic": "Definition of and rationale for test positivity cut-offs or result categories of index test (prespecified vs exploratory)",
-      "status": "COVERED",
-      "evidence": "results/diagnostic-metrics.json (prespecified_threshold=0.50)",
-      "comment": "",
+      "status": "PARTIAL",
+      "evidence": "",
+      "comment": "The simulation cutoff is stated but there is no clinical rationale for this threshold.",
       "suggested_fix": ""
     },
     {
       "id": "12b",
       "section": "Methods",
-      "topic": "Definition of and rationale for test positivity cut-offs or result categories of reference standard",
+      "topic": "Define reference standard positivity thresholds or categories, give reasons and distinguish prespecified from exploratory choices",
       "status": "MISSING",
       "evidence": "",
       "comment": "",
@@ -251,7 +251,7 @@
       "section": "Results",
       "topic": "Cross tabulation of index test results (or distribution) by results of reference standard",
       "status": "COVERED",
-      "evidence": "manuscript/results.md & results/confusion-and-metrics.md (full 2x2 cross-tabulation)",
+      "evidence": "quote:Full 2x2 cross-tabulation",
       "comment": "",
       "suggested_fix": ""
     },
@@ -260,7 +260,7 @@
       "section": "Results",
       "topic": "Estimates of diagnostic accuracy and their precision (such as 95% CIs)",
       "status": "COVERED",
-      "evidence": "manuscript/results.md & figures/figure1-roc.svg (Sens/Spec/PPV/NPV Wilson 95% CIs, LR+/LR-, DeLong AUC 95% CI)",
+      "evidence": "quote:and DeLong ROC-AUC",
       "comment": "",
       "suggested_fix": ""
     },
@@ -318,5 +318,10 @@
       "comment": "",
       "suggested_fix": ""
     }
+  ],
+  "scope_item_ids": [
+    "12a",
+    "23",
+    "24"
   ]
 }

@@ -1,0 +1,10 @@
+{
+  "schema_version": "1.0",
+  "title": "Accuracy of an index score against simulated binary reference labels",
+  "sections": [
+    {
+      "path": "manuscript/teaching-draft.md",
+      "sha256": "bf1d8ed43c048ba813f5d4195abf2777bc052245152823033886bb610b473bc2"
+    }
+  ]
+}

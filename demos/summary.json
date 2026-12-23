@@ -7,23 +7,59 @@
       "km": "consistent",
       "protected": "consistent",
       "audit": "consistent",
-      "strobe": "valid",
       "s36_exposed": 88.72,
-      "s36_unexposed": 68.22
+      "s36_unexposed": 68.22,
+      "reporting": {
+        "scope": "selected_items",
+        "guideline": "STROBE-Cohort",
+        "version": "2007 (v4, Cohort)",
+        "structure": "valid",
+        "covered": 1,
+        "partial": 4,
+        "missing": 0,
+        "coverage_pct": 20.0,
+        "located_items": 1,
+        "out_of_scope_items": 29,
+        "human_review": "not_run"
+      }
     },
     {
       "demo": "02_bcg_meta_prisma",
       "pooled_rr": 0.49,
       "i2": 92.1,
       "forest": "consistent",
-      "prisma": "valid"
+      "reporting": {
+        "scope": "selected_items",
+        "guideline": "PRISMA-2020",
+        "version": "2020",
+        "structure": "valid",
+        "covered": 5,
+        "partial": 0,
+        "missing": 1,
+        "coverage_pct": 83.3,
+        "located_items": 5,
+        "out_of_scope_items": 36,
+        "human_review": "not_run"
+      }
     },
     {
       "demo": "03_diagnostic_stard",
       "auc": 0.8728,
       "roc": "consistent",
       "audit": "consistent",
-      "stard": "valid"
+      "reporting": {
+        "scope": "selected_items",
+        "guideline": "STARD-2015",
+        "version": "2015",
+        "structure": "valid",
+        "covered": 2,
+        "partial": 1,
+        "missing": 0,
+        "coverage_pct": 66.7,
+        "located_items": 2,
+        "out_of_scope_items": 31,
+        "human_review": "not_run"
+      }
     }
   ]
 }

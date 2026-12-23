@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0",
+  "results": [
+    {
+      "analysis_id": "Exposed",
+      "population": "synthetic cohort: Exposed",
+      "outcome": "event-free survival",
+      "timepoint": "36 months",
+      "groups": null,
+      "effect_scale": "Kaplan-Meier probability",
+      "unit": "percent",
+      "estimate": "88.7200",
+      "denominator": {
+        "value": 120,
+        "kind": "count",
+        "unit": "baseline participants"
+      },
+      "events": 13,
+      "ci": null,
+      "execution_status": "completed",
+      "not_applicable": {
+        "groups": "Single stratum, not a between-group contrast",
+        "ci": "Point estimate only in this excerpt; intervals not checked"
+      },
+      "source": {
+        "artifact_id": "km-output",
+        "locator": "groups.Exposed.survival_at_ticks[36.0]"
+      }
+    },
+    {
+      "analysis_id": "Unexposed",
+      "population": "synthetic cohort: Unexposed",
+      "outcome": "event-free survival",
+      "timepoint": "36 months",
+      "groups": null,
+      "effect_scale": "Kaplan-Meier probability",
+      "unit": "percent",
+      "estimate": "68.2200",
+      "denominator": {
+        "value": 120,
+        "kind": "count",
+        "unit": "baseline participants"
+      },
+      "events": 37,
+      "ci": null,
+      "execution_status": "completed",
+      "not_applicable": {
+        "groups": "Single stratum, not a between-group contrast",
+        "ci": "Point estimate only in this excerpt; intervals not checked"
+      },
+      "source": {
+        "artifact_id": "km-output",
+        "locator": "groups.Unexposed.survival_at_ticks[36.0]"
+      }
+    }
+  ]
+}

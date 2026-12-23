@@ -56,6 +56,67 @@ def paragraphs(text):
         yield start, '\n'.join(pending)
 
 
+def check_citation(claim, source, citation, check, text, manuscript_hash, issue):
+    """Audit one declared citation without inferring support from identity or a text match."""
+    location = claim['id'] + '/' + source
+    result = {'claim_id': claim['id'], 'evidence_id': source, 'quote_line': None,
+              'current_manuscript_sha256': manuscript_hash, 'human_support_status': claim.get('support_status')}
+    if not isinstance(citation, dict):
+        issue('CITATION_METADATA_MISSING', location)
+    else:
+        for field in ('reference_id', 'identity_status', 'retraction_status', 'access_scope'):
+            result[field] = citation.get(field)
+        if not isinstance(result['reference_id'], str) or not result['reference_id'].strip():
+            issue('CITATION_REFERENCE_ID_MISSING', location)
+        identity = result['identity_status']
+        if identity == 'mismatch':
+            issue('CITATION_IDENTITY_MISMATCH', location)
+        elif identity == 'unverified':
+            issue('CITATION_IDENTITY_UNVERIFIED', location, 'review')
+        elif identity != 'matched':
+            issue('CITATION_IDENTITY_INVALID', location)
+        notice = result['retraction_status']
+        if notice == 'retracted':
+            issue('CITATION_RETRACTED', location)
+        elif notice in ('expression_of_concern', 'is_update_notice_itself', 'erratum_noted'):
+            issue('CITATION_NOTICE_REVIEW', location, 'review')
+        elif notice != 'no_notice_in_record':
+            issue('CITATION_RETRACTION_STATUS_INVALID', location)
+        if result['access_scope'] in ('metadata_only', 'unavailable'):
+            issue('CITATION_CONTENT_NOT_READ', location)
+        elif result['access_scope'] not in ('abstract_only', 'full_text_read'):
+            issue('CITATION_ACCESS_SCOPE_INVALID', location)
+
+    if not isinstance(check, dict):
+        issue('CITATION_CHECK_MISSING', location)
+        return result
+    scope = result['verification_scope'] = check.get('verification_scope')
+    if scope not in ('abstract_only', 'full_text_read'):
+        issue('CITATION_VERIFICATION_SCOPE_INVALID', location)
+    elif scope == 'full_text_read' and result.get('access_scope') == 'abstract_only':
+        issue('CITATION_SCOPE_OVERSTATED', location)
+    reviewed = result['manuscript_sha256'] = check.get('manuscript_sha256')
+    if not isinstance(reviewed, str) or not re.fullmatch('[0-9a-f]{64}', reviewed):
+        issue('CITATION_MANUSCRIPT_HASH_INVALID', location)
+    elif reviewed != manuscript_hash:
+        issue('CITATION_MANUSCRIPT_CHANGED', location)
+
+    quote = check.get('quote')
+    if not isinstance(quote, str) or not quote.strip():
+        issue('CITATION_QUOTE_MISSING', location)
+    elif len(quote) > 240:
+        issue('CITATION_QUOTE_TOO_LONG', location)
+    elif text is not None:
+        start = text.find(quote)
+        if start < 0:
+            issue('CITATION_QUOTE_NOT_FOUND', location)
+        elif text.find(quote, start + 1) >= 0:
+            issue('CITATION_QUOTE_AMBIGUOUS', location)
+        else:
+            result['quote_line'] = text.count('\n', 0, start) + 1
+    return result
+
+
 def audit(root, manifest):
     root = root.resolve()
     if not isinstance(manifest, dict) or manifest.get('schema_version') != '1.0':
@@ -74,16 +135,18 @@ def audit(root, manifest):
         bound.append({'path': ref['path'], 'sha256': actual})
         if actual != ref.get('sha256'):
             issue('INPUT_CHANGED', location)
-        return data
+        return data, actual
 
-    manuscript = load_bound(manifest.get('manuscript'), 'manuscript').decode('utf-8-sig')
-    registry_bytes = load_bound(manifest.get('registry'), 'registry')
+    manuscript_bytes, manuscript_hash = load_bound(manifest.get('manuscript'), 'manuscript')
+    manuscript = manuscript_bytes.decode('utf-8-sig')
+    registry_bytes, _ = load_bound(manifest.get('registry'), 'registry')
     registry = read_json(local(root, manifest['registry']['path']))
     if sha(registry_bytes) != sha(local(root, manifest['registry']['path']).read_bytes()):
         raise ValueError('Registry changed while reading')
     if not isinstance(registry, dict) or registry.get('schema_version') != '1.0':
         raise ValueError('Registry schema_version must be 1.0')
     claims, sources = {}, {}
+    citation_texts, citation_checks = {}, []
     for row in registry.get('sources', []):
         if not isinstance(row, dict):
             raise ValueError('Each evidence source must be an object')
@@ -96,9 +159,16 @@ def audit(root, manifest):
             issue('SOURCE_UNAVAILABLE', identity, 'review')
         else:
             try:
-                load_bound(row, identity)
+                data, actual = load_bound(row, identity)
             except FileNotFoundError:
                 issue('SOURCE_MISSING', identity)
+                continue
+            # Locate quotes only in the checked bytes. Legacy sources may be binary.
+            if 'citation' in row and actual == row.get('sha256'):
+                try:
+                    citation_texts[identity] = data.decode('utf-8-sig')
+                except UnicodeDecodeError:
+                    issue('CITATION_SOURCE_UNREADABLE', identity)
     for row in registry.get('claims', []):
         if not isinstance(row, dict):
             raise ValueError('Each claim must be an object')
@@ -121,11 +191,22 @@ def audit(root, manifest):
         locators = row.get('source_locators', {})
         if not isinstance(locators, dict):
             raise ValueError('source_locators must be an object')
+        checks = row.get('citation_checks', {})
+        if not isinstance(checks, dict):
+            issue('CITATION_CHECKS_INVALID', identity)
+            checks = {}
+        for source in checks:
+            if source not in ids:
+                issue('CITATION_CHECK_UNBOUND', identity + '/' + source)
         for source in ids:
             if source not in sources:
                 issue('UNKNOWN_EVIDENCE', identity + '/' + str(source))
             if not isinstance(locators.get(source), str) or not locators[source].strip():
                 issue('SOURCE_LOCATOR_MISSING', identity + '/' + str(source), 'review')
+            evidence = sources.get(source, {})
+            if 'citation' in evidence or source in checks:
+                citation_checks.append(check_citation(row, source, evidence.get('citation'), checks.get(source),
+                                                      citation_texts.get(source), manuscript_hash, issue))
     seen, observed = set(), []
     for line, block in paragraphs(manuscript):
         ids = CLAIM.findall(block)
@@ -163,6 +244,7 @@ def audit(root, manifest):
     return {'schema_version': '1.0', 'tool': 'audit_manuscript', 'checked_at': datetime.now(timezone.utc).isoformat(),
             'status': 'discrepant' if any(x['severity'] == 'error' for x in issues) else 'needs_review' if issues else 'consistent',
             'scientific_acceptance': 'not_assessed', 'inputs': bound, 'issues': issues, 'observed_claims': observed,
+            **({'citation_checks': citation_checks} if citation_checks else {}),
             'coverage': {'registered': len(claims), 'observed': len(seen)},
             'limitations': ['Mechanical binding only; support statuses are author-supplied, not authenticated.',
                            'Unmarked nonnumeric claims and semantic entailment require human review.',

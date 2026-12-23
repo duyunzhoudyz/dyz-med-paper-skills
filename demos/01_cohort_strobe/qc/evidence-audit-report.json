@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0",
   "tool": "audit_manuscript",
-  "checked_at": "2026-11-22T13:50:15.846227+00:00",
+  "checked_at": "2026-11-22T00:00:00+00:00",
   "status": "consistent",
   "scientific_acceptance": "not_assessed",
   "inputs": [
