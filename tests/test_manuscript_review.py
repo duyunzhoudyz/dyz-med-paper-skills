@@ -138,6 +138,23 @@ class ReviewTests(unittest.TestCase):
             self.close()
             self.assertEqual(review.summarize(self.root, self.doc)['verified_closed'], 0)
 
+    def test_partial_dose_and_hidden_dose_cannot_close_or_resolve(self):
+        review = load('manuscript-diagnose', 'review_findings')
+        self.item['quote'] = self.loc = '5 mg'
+        self.verdict['verdicts'][0]['blind_check_locator'] = 'quote:5 mg'
+        self.responses['responses'][0]['change_locator'] = 'quote:5 mg'
+        for text, expected in [('Dose: 5 mg', 1), ('.5 mg', 0), ('-.5 mg', 0), ('0.5 mg', 0),
+                               ('1<!--hidden-->5 mg', 0), ('> ~~~text\n> 5 mg\n> ~~~', 0),
+                               ('<span hidden>5 mg</span>', 0), ('<span>5 mg</span>', 1)]:
+            with self.subTest(text=text):
+                self.ms.write_text(text, encoding='utf-8')
+                self.doc['manuscript'] = self.ref(self.ms)
+                self.close()
+                self.verdict['manuscript_sha256'] = self.ref(self.ms)['sha256']
+                report = revision.reconcile_verdicts(self.verdict, self.responses, self.ms)
+                self.assertEqual((review.summarize(self.root, self.doc)['verified_closed'],
+                                  report['blind_resolved_count']), (expected, expected))
+
     def test_nonmatching_or_absent_response_locator_is_not_resolved(self):
         for loc in (None, 'quote:37 events', 'quote:摘要：事件为 13 例。'):
             with self.subTest(locator=loc):

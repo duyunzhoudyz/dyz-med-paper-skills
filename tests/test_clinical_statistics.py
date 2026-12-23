@@ -267,14 +267,15 @@ class StatisticalBoundaries(unittest.TestCase):
         self.assertEqual(result['groups']['A']['survival_at_ticks']['1'], round(72 / 109, 4))
 
     def test_event_and_reference_must_be_binary_without_truncation(self):
-        for invalid in ('0.2', '1.8', '-0.2', 'inf', '1e-400', '1.00000000000000001', 'sNaN', ''):
+        for invalid in ('0.2', '1.8', '-0.2', 'inf', '1e-400', '1.00000000000000001', 'sNaN', '',
+                        '1_', '_1', '0__0', '1._0', '1e_0'):
+            path = self.data(f'g,t,e,s\nA,1,1.0,.9\nA,2,1,.5\nA,3,0,.5\nA,4,0.0_0,.2\nA,1,{invalid},.6\n')
             with self.subTest(event=invalid):
-                path = self.data(f'g,t,e\nA,1,1.0\nA,2,0.0\nA,1,{invalid}\n')
                 result, _ = km.analyze_survival(path, 'g', 't', 'e', [1])
-                self.assertEqual((result['input']['excluded_invalid_rows'], result['groups']['A']['n']), (1, 2))
+                group = result['groups']['A']
+                self.assertEqual((result['input']['excluded_invalid_rows'], group['n'], group['events']), (1, 4, 2))
             with self.subTest(reference=invalid):
-                path = self.data(f'y,s\n1.0,.9\n1,.5\n0,.5\n0.0,.2\n{invalid},.6\n')
-                result, _, _ = diag.analyze_diagnostic(path, 'y', 's', .5)
+                result, _, _ = diag.analyze_diagnostic(path, 'e', 's', .5)
                 self.assertEqual((result['input']['excluded_invalid_rows'], result['input']['n']), (1, 4))
                 self.assertEqual(result['confusion_matrix'], {'tp': 2, 'fn': 0, 'fp': 1, 'tn': 1})
                 self.assertEqual(result['roc_auc'], .875)

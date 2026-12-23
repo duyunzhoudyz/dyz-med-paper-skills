@@ -132,7 +132,11 @@ def analyze_survival(
         g = (row.get(group_col) or "").strip()
         try:
             t = float((row.get(time_col) or "").strip())
-            ev = Decimal((row.get(event_col) or "").strip())
+            event_text = (row.get(event_col) or "").strip()
+            if "_" in event_text:
+                # Decimal ignores misplaced underscores; use float only to validate their placement.
+                float(event_text)
+            ev = Decimal(event_text)
         except (InvalidOperation, ValueError):
             excluded += 1
             continue

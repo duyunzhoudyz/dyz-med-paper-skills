@@ -161,6 +161,7 @@ def validate_runs(base, key, records):
             else:
                 require(output is None, f'{task}: no delivered draft expected')
             if plan['mode'] == 'field':
+                require(output is not None or 'raw_output' not in trace, f'{task}: omit raw_output without delivery')
                 require(trace['origin'] in ('host_export', 'human_transcription') and trace['trace_complete'] is True,
                         f'{task}: original evidence required')
                 original, raw = evidence(base, trace['trace'])

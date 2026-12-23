@@ -286,6 +286,14 @@ class PilotAcceptanceTests(unittest.TestCase):
                      trace=self.ref('trace.txt', f'Input: {task}'))
         row['evidence'] = self.ref(path, json.dumps(trace))
         self.assertEqual(self.report()['g7']['tasks'][task]['status'], 'not_delivered')
+        output = self.ref('answer.txt', 'RESULT')
+        trace['trace'] = self.ref('trace.txt', f'Input: {task}\nOutput: RESULT')
+        for status in ('not_delivered', 'interrupted'):
+            row['status'] = status
+            for ref in (output, {**output, 'path': 'missing.txt'}):
+                with self.subTest(status=status, path=ref['path']):
+                    row['evidence'] = self.ref(path, json.dumps({**trace, 'raw_output': ref}))
+                    self.assertEqual(self.report(code=1)['status'], 'invalid')
 
     def test_full_denominator_includes_dropouts_and_separates_transfer_and_missing_inputs(self):
         people = self.key['drafts']

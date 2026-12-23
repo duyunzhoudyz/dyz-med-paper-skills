@@ -101,7 +101,11 @@ def analyze_diagnostic(
     excluded = 0
     for row in reader:
         try:
-            ref = Decimal((row.get(ref_col) or "").strip())
+            ref_text = (row.get(ref_col) or "").strip()
+            if "_" in ref_text:
+                # Decimal ignores misplaced underscores; use float only to validate their placement.
+                float(ref_text)
+            ref = Decimal(ref_text)
             sc = float((row.get(score_col) or "").strip())
         except (InvalidOperation, ValueError):
             excluded += 1

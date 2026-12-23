@@ -159,6 +159,19 @@ class GuidelineReviewTests(unittest.TestCase):
                 else:
                     self.assertEqual(result['status'], 'not_found')
 
+    def test_excluded_content_preserves_visible_line_numbers_and_numeric_boundaries(self):
+        draft = ('> > ```text\n> > 5 mg\n> > ```\n<div hidden="until-found">\n'
+                 '<div>5 mg</div>\n5 mg\n</div>\nDose: 5 mg')
+        self.assertEqual(guide.locate(draft, 'quote:5 mg').get('line'), 8)
+        for source in ('-.5 mg', '.5 mg', '1<!--hidden-->5 mg', '1<span hidden>missing</span>5 mg',
+                       '<span hidden>5 mg</span>', '<span style="display: none">5 mg</span>',
+                       '<span title="5 mg">other</span>', '<script>5 mg</script>', '<div hidden>\n5 mg'):
+            with self.subTest(source=source):
+                self.assertEqual(guide.locate(source, 'quote:5 mg')['status'], 'not_found')
+        self.assertEqual(guide.locate('1<!--hidden-->5 mg', 'quote:15 mg')['status'], 'located')
+        self.assertEqual(guide.locate('Dose: .5 mg', 'quote:.5 mg')['status'], 'located')
+        self.assertEqual(guide.locate('Dose: 1.5 mg', 'quote:.5 mg')['status'], 'not_found')
+
     def test_undeclared_scope_and_same_line_duplicates(self):
         self.ms.write_text('结果\n\n重复 重复\n\n表 1：基线\n表 1：随访\n', encoding='utf-8')
         doc = guide.init_skeleton('STROBE', self.ms)

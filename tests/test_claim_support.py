@@ -169,7 +169,9 @@ class ClaimSupport(unittest.TestCase):
                 self.assertEqual(run_audit(info, source=content)['status'], 'needs_review')
 
     def test_citation_uses_visible_standalone_number(self):
-        for content in (b'1120 participants.', b'<!-- 120 participants. -->', b'```\n120 participants.\n```'):
+        for content in (b'1120 participants.', b'<!-- 120 participants. -->', b'```\n120 participants.\n```',
+                        b'.120 participants.', b'1<!-- note -->120 participants.',
+                        b'> ~~~text\n> 120 participants.\n> ~~~', b'<span hidden>120 participants.</span>'):
             with self.subTest(content=content):
                 info = registry()
                 info['sources'][0]['sha256'] = digest(content)
