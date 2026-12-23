@@ -122,7 +122,7 @@ def validate_manifest(manifest, root, check_current_source):
     if check_current_source:
         current = {p.relative_to(root).as_posix(): digest(read_bytes(p))
                    for directory in root.glob("dyz-med-*") if directory.is_dir()
-                   for p in directory.rglob("*") if p.is_file()}
+                   for p in directory.rglob("*") if p.is_file() and "__pycache__" not in p.parts}
         require(current == sources, "current sources differ from frozen manifest")
     return skills
 

@@ -106,6 +106,15 @@ class EvaluationReceiptTests(unittest.TestCase):
         self.assertEqual(report["counts"]["executed"], 0)
         self.assertFalse(report["required_dimensions_all_pass"])
 
+    def test_current_check_uses_the_freezers_cache_boundary(self):
+        cache = self.source.parent / 'scripts' / '__pycache__'
+        cache.mkdir(parents=True)
+        (cache / 'local.cpython-311.pyc').write_bytes(b'local cache')
+        self.assertTrue(self.check(current=True)['receipt_valid'])
+        (cache.parent / 'new.py').write_text('print(1)', encoding='utf-8')
+        with self.assertRaisesRegex(checker.ReceiptError, 'current sources differ'):
+            self.check(current=True)
+
     def test_not_run_is_valid(self):
         self.record.update(routing_status="not_run", blocker_ids=[])
         self.assertTrue(self.check()["receipt_valid"])
