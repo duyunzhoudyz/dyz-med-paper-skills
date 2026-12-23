@@ -10,7 +10,7 @@ Designed for clinical cohort / RCT baseline reporting in dyz-med-analyze.
     * Continuous: |mean1 - mean2| / sqrt((sd1^2 + sd2^2) / 2)
     * Binary categorical: |p1 - p2| / sqrt((p1(1-p1) + p2(1-p2)) / 2)
     * Multi-category (>=3 levels): Yang & Dalton (2012) multivariate Mahalanobis distance sqrt((T-C)' S^-1 (T-C))
-      with Tikhonov ridge protection for near-singular cells.
+      only when the pooled covariance is invertible.
 - Emits Markdown table, CSV table, and machine-readable results JSON with input SHA-256 provenance.
 """
 
@@ -86,7 +86,7 @@ def mean_sd(vals: list[float]) -> tuple[float, float]:
         return math.nan, math.nan
     m = sum(vals) / n
     if n < 2:
-        return m, 0.0
+        return m, math.nan
     var = sum((x - m) ** 2 for x in vals) / (n - 1)
     return m, math.sqrt(var)
 
@@ -98,14 +98,14 @@ def smd_continuous(a: list[float], b: list[float]) -> float | None:
     mb, sdb = mean_sd(b)
     pooled = math.sqrt((sda ** 2 + sdb ** 2) / 2.0)
     if pooled == 0:
-        return 0.0
+        return None
     return abs(ma - mb) / pooled
 
 
 def smd_binary(p1: float, p2: float) -> float | None:
     denom = math.sqrt((p1 * (1.0 - p1) + p2 * (1.0 - p2)) / 2.0)
     if denom == 0:
-        return 0.0
+        return None
     return abs(p1 - p2) / denom
 
 
@@ -149,10 +149,7 @@ def smd_multicategory(p1_vec: list[float], p2_vec: list[float]) -> float | None:
             else:
                 s_mat[i][j] = -0.5 * (t[i] * t[j] + c[i] * c[j])
     sol = _solve_linear(s_mat, diff)
-    if sol is None:
-        # Small ridge regularization if any category is empty in both arms
-        reg = [[s_mat[i][j] + (1e-9 if i == j else 0.0) for j in range(k)] for i in range(k)]
-        sol = _solve_linear(reg, diff)
+    # A ridge penalty would replace an undefined distance with an arbitrary finite SMD.
     if sol is None:
         return None
     quad = sum(diff[i] * sol[i] for i in range(k))
@@ -201,7 +198,7 @@ def summarize_table1(
         return {
             "n": len(vals),
             "mean": round(m, decimals + 2),
-            "sd": round(sd, decimals + 2),
+            "sd": round(sd, decimals + 2) if math.isfinite(sd) else None,
             "median": round(percentile(sv, 0.5), decimals + 2),
             "q1": round(percentile(sv, 0.25), decimals + 2),
             "q3": round(percentile(sv, 0.75), decimals + 2),
@@ -213,11 +210,12 @@ def summarize_table1(
         m, sd = mean_sd(vals)
         sv = sorted(vals)
         med, q1, q3 = percentile(sv, 0.5), percentile(sv, 0.25), percentile(sv, 0.75)
+        mean_text = f"{fmt.format(m)} ± {fmt.format(sd) if math.isfinite(sd) else 'NA'}"
         if continuous_style == "mean_sd":
-            return f"{fmt.format(m)} ± {fmt.format(sd)}"
+            return mean_text
         if continuous_style == "median_iqr":
             return f"{fmt.format(med)} [{fmt.format(q1)}, {fmt.format(q3)}]"
-        return f"{fmt.format(m)} ± {fmt.format(sd)} / {fmt.format(med)} [{fmt.format(q1)}, {fmt.format(q3)}]"
+        return f"{mean_text} / {fmt.format(med)} [{fmt.format(q1)}, {fmt.format(q3)}]"
 
     metric_label = {
         "mean_sd": "Mean ± SD",
@@ -263,19 +261,20 @@ def summarize_table1(
                 props_by_grp[g].append((cnt_g / denom_g) if denom_g else 0.0)
 
         var_smd: float | None = None
-        if len(groups) == 2 and len(levels) >= 2:
+        if len(groups) == 2 and len(levels) >= 2 and all(grp_valid_counts.values()):
             if len(levels) == 2:
                 var_smd = smd_binary(props_by_grp[groups[0]][0], props_by_grp[groups[1]][0])
             else:
                 var_smd = smd_multicategory(props_by_grp[groups[0]], props_by_grp[groups[1]])
 
-        for l_idx, lvl in enumerate(levels):
+        # Retain the missing count even when no level has an observed value.
+        for l_idx, lvl in enumerate(levels or ["NA"]):
             cnt_all = sum(1 for r in valid_rows if clean_cat(r.get(col)) == lvl)
             pct_all = (100.0 * cnt_all / valid_total) if valid_total else 0.0
             grp_cells = {}
             for g in groups:
                 cnt_g = sum(1 for r in by_group[g] if clean_cat(r.get(col)) == lvl)
-                grp_cells[g] = f"{cnt_g} ({100.0 * props_by_grp[g][l_idx]:.1f}%)"
+                grp_cells[g] = f"{cnt_g} ({100.0 * props_by_grp[g][l_idx]:.1f}%)" if grp_valid_counts[g] else "NA"
             # Report the variable-level |SMD| once on the first level row to avoid duplicate/sign-flipped SMDs.
             summary_rows.append({
                 "variable": col,
@@ -283,7 +282,7 @@ def summarize_table1(
                 "level": lvl,
                 "missing_total": miss_all if l_idx == 0 else 0,
                 "missing_by_group": miss_by_grp if l_idx == 0 else {},
-                "overall": f"{cnt_all} ({pct_all:.1f}%)",
+                "overall": f"{cnt_all} ({pct_all:.1f}%)" if valid_total else "NA",
                 "groups": grp_cells,
                 "smd": (round(var_smd, 3) if var_smd is not None else None) if l_idx == 0 else None,
             })

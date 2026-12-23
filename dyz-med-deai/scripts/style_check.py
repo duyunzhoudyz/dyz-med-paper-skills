@@ -370,7 +370,7 @@ def add_memory_rule(path: Path, avoid: str, prefer: str, note: str = "") -> dict
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Quantitative clinical-journal style check, corpus baseline, and protected-content bridge.")
     parser.add_argument("--input", help="Single manuscript Markdown/text file to inspect.")
-    parser.add_argument("--before", help="Original draft (used with --after for style + protected-number check).")
+    parser.add_argument("--before", help="Original draft (used with --after for style, protected counts and semantic cues).")
     parser.add_argument("--after", help="Revised draft (used with --before).")
     parser.add_argument("--reference-corpus", help="Optional exemplar paper file or folder to compute baseline stats.")
     parser.add_argument("--memory-file", help="Optional personal style memory JSON (e.g., ~/.dyz-med/style-memory.json).")
@@ -417,8 +417,10 @@ def main(argv: list[str] | None = None) -> int:
             rp.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
 
         print(json.dumps(report, ensure_ascii=False))
-        if args.before and args.after and report["protected_content_check"]["status"] != "consistent":
-            return 1
+        if args.before and args.after:
+            guard = report["protected_content_check"]
+            if guard["status"] != "consistent" or guard["semantic_status"] == "flagged":
+                return 1
         return 0
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)

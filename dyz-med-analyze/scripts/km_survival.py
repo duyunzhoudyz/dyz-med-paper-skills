@@ -10,6 +10,8 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
+from fractions import Fraction
 import hashlib
 import io
 import json
@@ -42,7 +44,8 @@ def km_curve(records: list[tuple[float, int]]) -> list[dict]:
         return []
     times = sorted({t for t, _ in records})
     n_total = len(records)
-    surv = 1.0
+    # Preserve the exact product until the median and requested times have been evaluated.
+    surv = Fraction(1)
     greenwood_sum = 0.0
     points = [{"t": 0.0, "s": 1.0, "ci_low": 1.0, "ci_high": 1.0, "at_risk": n_total, "events": 0, "censored": 0}]
 
@@ -51,15 +54,15 @@ def km_curve(records: list[tuple[float, int]]) -> list[dict]:
         d = sum(1 for ti, ev in records if ti == t and ev == 1)
         c = sum(1 for ti, ev in records if ti == t and ev == 0)
         if d > 0 and n_risk > 0:
-            surv *= (1.0 - d / n_risk)
+            surv *= Fraction(n_risk - d, n_risk)
             if n_risk > d:
                 greenwood_sum += d / (n_risk * (n_risk - d))
         se = surv * math.sqrt(greenwood_sum) if surv > 0 else 0.0
         lo = max(0.0, surv - 1.959963984540054 * se)
         hi = min(1.0, surv + 1.959963984540054 * se)
         points.append({
-            "t": round(t, 4),
-            "s": round(surv, 6),
+            "t": t,
+            "s": float(surv),
             "ci_low": round(lo, 6),
             "ci_high": round(hi, 6),
             "at_risk": n_risk,
@@ -80,7 +83,7 @@ def survival_at(points: list[dict], t_query: float) -> float:
 
 
 def log_rank_two_group(rec_a: list[tuple[float, int]], rec_b: list[tuple[float, int]]) -> dict | None:
-    """Mantel-Haenszel two-sample log-rank test (exact 1-df chi-square via erfc)."""
+    """Two-sample log-rank test with asymptotic 1-df chi-square inference."""
     if not rec_a or not rec_b:
         return None
     event_times = sorted({t for t, ev in rec_a + rec_b if ev == 1})
@@ -92,13 +95,11 @@ def log_rank_two_group(rec_a: list[tuple[float, int]], rec_b: list[tuple[float, 
         d2 = sum(1 for ti, ev in rec_b if ti == t and ev == 1)
         n = n1 + n2
         d = d1 + d2
-        if n <= 1 or d == 0:
-            continue
-        e1 = d * (n1 / n)
-        v1 = (n1 * n2 * d * (n - d)) / (n * n * (n - 1))
+        # A lone failure still counts in both totals, but its allocation has no variance.
         obs_a += d1
-        exp_a += e1
-        var_a += v1
+        exp_a += d * (n1 / n)
+        if n > 1:
+            var_a += (n1 * n2 * d * (n - d)) / (n * n * (n - 1))
     if var_a <= 0:
         return None
     chi2 = ((obs_a - exp_a) ** 2) / var_a
@@ -131,14 +132,14 @@ def analyze_survival(
         g = (row.get(group_col) or "").strip()
         try:
             t = float((row.get(time_col) or "").strip())
-            ev = int(float((row.get(event_col) or "").strip()))
-        except ValueError:
+            ev = Decimal((row.get(event_col) or "").strip())
+        except (InvalidOperation, ValueError):
             excluded += 1
             continue
-        if not g or not math.isfinite(t) or t < 0 or ev not in (0, 1):
+        if not g or not math.isfinite(t) or t < 0 or not ev.is_finite() or ev not in (0, 1):
             excluded += 1
             continue
-        by_group.setdefault(g, []).append((t, ev))
+        by_group.setdefault(g, []).append((t, int(ev)))
 
     groups = sorted(by_group.keys())
     if not groups:
@@ -147,9 +148,11 @@ def analyze_survival(
     max_t = max(t for recs in by_group.values() for t, _ in recs)
     if not risk_ticks:
         step = max(1.0, round(max_t / 4.0))
-        risk_ticks = [round(step * i, 2) for i in range(5) if step * i <= max_t + 1e-6]
+        risk_ticks = [step * i for i in range(5) if step * i <= max_t]
         if risk_ticks[-1] < max_t:
-            risk_ticks.append(round(max_t, 2))
+            risk_ticks.append(max_t)
+    elif any(not math.isfinite(tick) or tick < 0 for tick in risk_ticks):
+        raise ValueError("风险表时间点必须为非负有限数")
 
     curves_spec = []
     group_summary = {}
@@ -165,9 +168,14 @@ def analyze_survival(
             "events": events_total,
             "censored": len(recs) - events_total,
             "median_survival": med,
-            "survival_at_ticks": {str(tick): round(survival_at(pts, tick), 4) for tick in risk_ticks},
+            "survival_at_ticks": {
+                str(tick): round(survival_at(pts, tick), 4) if tick <= pts[-1]["t"] else None
+                for tick in risk_ticks
+            },
             "number_at_risk": {str(tick): cnt for tick, cnt in zip(risk_ticks, n_risk_table)},
         }
+        for point in pts:
+            point["s"] = round(point["s"], 6)
         curves_spec.append({
             "label": f"{g} (n={len(recs)}, events={events_total})",
             "short_label": g,

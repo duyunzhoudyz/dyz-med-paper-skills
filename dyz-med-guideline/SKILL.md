@@ -67,7 +67,11 @@ description: >-
 - `MISSING`：在已检查材料中没有找到；
 - `NOT_APPLICABLE`：确实不适用，并有研究设计理由。
 
-不要因为稿件“看起来提过”就标为完整覆盖。
+不要因为稿件“看起来提过”就标为完整覆盖。局部稿件在顶层填写 `scope_item_ids`，例如 `"scope_item_ids": ["13a", "14a", "15"]`。保留骨架的其他行供结构校验，范围外的默认 `MISSING` 不是稿件缺失。不得改成 `NOT_APPLICABLE` 凑分。没有声明范围时，不输出局部覆盖率，也不把整张表视为全文核查。
+
+`evidence` 每项填一个定位。机械定位支持 UTF-8 的 `.md`、`.markdown`、`.txt` 文本。`section:Results` 匹配 Markdown 标题或常用独立章节名；`paragraph:2` 指全文件从 1 开始、按空行或标题分隔的第 2 个正文段落，跳过标题、表题和竖线开头的表格行；`table:S1` 查找独立表题，例如「表 S1：随访」。无标点表题只识别空格后以汉字或大写英文字母开头、且不含句末标点的形式。不能据表题推定表内数值；`quote:纳入 40 人。` 查找唯一的原样短引文。回执只记录来源和行号。重名、重复、旧版、未提供或无法解析都不计已定位。页码与自由描述应按对应排版文件人工复查。
+
+附表在 `init` 与 `check` 都要用 `--attachment <文件>` 显式传入，多个文件重复此参数。条目另填 `"attachment": "supplement.md"` 指定文件名，不填则查正文。脚本只读取显式传入的文件，不按审计表里的路径打开文件。核查时必须同时提供原版本正文。附件缺失或变更只影响引用它的条目，不能拿正文替代。
 
 ### 4. 做一致性检查
 
@@ -85,11 +89,12 @@ description: >-
 
 ### 5. 汇总
 
-分别报告四类数量。计算百分比时明确分母：
+分开报告以下结果：
 
-- 总条目分布：以全部条目为分母；
-- 适用条目覆盖率：以 `COVERED + PARTIAL + MISSING` 为分母；
-- 不把 `NOT_APPLICABLE` 计入适用条目覆盖率。
+- `contract_status` 及 `check` 退出码只反映表单和版本校验，`valid` 不表示证据已定位。
+- `counts` 是原始整张表的填写分布。`applicable_coverage_pct` 是填写覆盖率，即 `COVERED ÷ (COVERED + PARTIAL + MISSING)`。不含 `NOT_APPLICABLE`，分母为 0 时百分比为 `null`，明示「无适用项」。
+- `scope_counts` 和 `scope_applicable_coverage_pct` 只统计声明范围。局部稿仅用这组数字说明检查结果，另列 `out_of_scope_items`，不据原表的空行下缺失结论。
+- `located_items` 只计能在当前材料中唯一定位的范围内 `COVERED` 项。逐项见 `locations`。未声明范围时只能核查所填位置，不据此判断检查范围。位置存在不说明内容充分。`human_review` 为 `not_run`，须由合适的专业人员另行复核。
 
 将 `MISSING` 和 `PARTIAL` 按以下优先级排列：
 
@@ -124,7 +129,11 @@ description: >-
 - PARTIAL：
 - MISSING：
 - NOT_APPLICABLE：
-- 适用条目覆盖率：
+- 结构校验及版本状态：
+- 原表填写覆盖率（分子、分母）：
+- 声明范围内填写覆盖率（分子、分母）：
+- 范围外项数、已定位项数、未定位项及原因：
+- 人工审阅状态和待复核事项：
 
 ### 逐条核对
 | Item | Requirement | Status | Evidence | Comment | Suggested fix |
@@ -151,7 +160,7 @@ description: >-
 
 ## 结构化清单与机械核对边界
 
-`data/structured-checklists.json` 覆盖上述 6 套规范（含 STROBE 三设计分化共 8 份完整子项编号表）。脚本 `scripts/audit_guideline.py` 仅做结构完整度、适用条目覆盖率计算与稿件哈希新鲜度校验，完整官方条款原文仍以 [版本索引](references/versioned-guidelines.md) 指向的官方页面为准，且不构成合规认证。
+`data/structured-checklists.json` 收录 6 类规范的 8 套清单，共 299 个本地子项。执行 `python -B scripts/audit_guideline.py review --guideline STROBE-Cohort` 查看队列 34 项的来源、原编号、版本、适用条件和差异。省略 `--guideline` 可导出全部记录。以[版本索引](references/versioned-guidelines.md)所列的官方清单为准，AI 对照、表单有效和文本定位均不构成合规认证。
 
 ## 版本记录
 

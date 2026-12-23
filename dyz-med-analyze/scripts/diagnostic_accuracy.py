@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import csv
 from datetime import datetime, timezone
+from decimal import Decimal, InvalidOperation
 import hashlib
 import io
 import json
@@ -36,9 +37,9 @@ def ensure_plain_path(path: Path) -> Path:
     return abs_p.resolve()
 
 
-def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> list[float]:
+def wilson_ci(k: int, n: int, z: float = 1.959963984540054) -> list[float] | None:
     if n <= 0:
-        return [0.0, 0.0]
+        return None
     p = k / n
     denom = 1.0 + z * z / n
     center = (p + z * z / (2.0 * n)) / denom
@@ -84,6 +85,11 @@ def analyze_diagnostic(
     title: str = "Receiver Operating Characteristic (ROC) Curve",
     timestamp: str | None = None,
 ) -> tuple[dict, dict, str]:
+    if not math.isfinite(threshold):
+        raise ValueError("诊断阈值必须为有限数")
+    cutoff = f"{threshold:.2f}"
+    if float(cutoff) != threshold:
+        cutoff = str(threshold)
     raw = input_path.read_bytes()
     delimiter = "\t" if input_path.suffix.lower() == ".tsv" else ","
     reader = csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=delimiter)
@@ -95,33 +101,32 @@ def analyze_diagnostic(
     excluded = 0
     for row in reader:
         try:
-            ref = int(float((row.get(ref_col) or "").strip()))
+            ref = Decimal((row.get(ref_col) or "").strip())
             sc = float((row.get(score_col) or "").strip())
-        except ValueError:
+        except (InvalidOperation, ValueError):
             excluded += 1
             continue
-        if ref not in (0, 1) or not math.isfinite(sc):
+        if not ref.is_finite() or ref not in (0, 1) or not math.isfinite(sc):
             excluded += 1
             continue
-        records.append((ref, sc))
+        records.append((int(ref), sc))
 
     tp = sum(1 for r, s in records if r == 1 and s >= threshold)
     fn = sum(1 for r, s in records if r == 1 and s < threshold)
     fp = sum(1 for r, s in records if r == 0 and s >= threshold)
     tn = sum(1 for r, s in records if r == 0 and s < threshold)
 
-    pos_n, neg_n = tp + fn, tn + fp
-    sens = tp / pos_n if pos_n else 0.0
-    spec = tn / neg_n if neg_n else 0.0
-    ppv = tp / (tp + fp) if (tp + fp) else 0.0
-    npv = tn / (tn + fn) if (tn + fn) else 0.0
-    lr_pos = round(sens / (1.0 - spec), 3) if spec < 1.0 else None
-    lr_neg = round((1.0 - sens) / spec, 3) if spec > 0.0 else None
-
     pos_scores = [s for r, s in records if r == 1]
     neg_scores = [s for r, s in records if r == 0]
     auc, auc_ci = delong_auc_ci(pos_scores, neg_scores)
     roc_pts = compute_roc_points(records)
+    pos_n, neg_n = tp + fn, tn + fp
+    sens = tp / pos_n
+    spec = tn / neg_n
+    ppv = tp / (tp + fp) if (tp + fp) else None
+    npv = tn / (tn + fn) if (tn + fn) else None
+    lr_pos = round(sens / (1.0 - spec), 3) if spec < 1.0 else None
+    lr_neg = round((1.0 - sens) / spec, 3) if spec > 0.0 else None
 
     results = {
         "tool": "diagnostic_accuracy/1.0",
@@ -134,9 +139,9 @@ def analyze_diagnostic(
         "sensitivity_wilson_95ci": wilson_ci(tp, pos_n),
         "specificity": round(spec, 4),
         "specificity_wilson_95ci": wilson_ci(tn, neg_n),
-        "ppv": round(ppv, 4),
+        "ppv": round(ppv, 4) if ppv is not None else None,
         "ppv_wilson_95ci": wilson_ci(tp, tp + fp),
-        "npv": round(npv, 4),
+        "npv": round(npv, 4) if npv is not None else None,
         "npv_wilson_95ci": wilson_ci(tn, tn + fn),
         "lr_positive": lr_pos,
         "lr_negative": lr_neg,
@@ -148,25 +153,30 @@ def analyze_diagnostic(
         "title": title,
         "auc": auc,
         "auc_ci": auc_ci,
-        "operating_point": {"fpr": round(1.0 - spec, 4), "tpr": round(sens, 4), "label": f"Cut-off ≥ {threshold:.2f} (Sens {sens*100:.1f}%, Spec {spec*100:.1f}%)"},
+        "operating_point": {"fpr": round(1.0 - spec, 4), "tpr": round(sens, 4), "label": f"Cut-off ≥ {cutoff} (Sens {sens*100:.1f}%, Spec {spec*100:.1f}%)"},
         "points": roc_pts,
         "computed_by": "diagnostic_accuracy/1.0",
         "source_sha256": sha_bytes(raw),
     }
 
+    def percent_ci(value, ci):
+        if value is None:
+            return 'NA'
+        return f"{value*100:.1f}% ({ci[0]*100:.1f}%–{ci[1]*100:.1f}%)"
+
     md = (
-        "| Index Test (Cut-off ≥ " + f"{threshold:.2f}" + ") | Reference Positive | Reference Negative | Total |\n"
+        f"| Index Test (Cut-off ≥ {cutoff}) | Reference Positive | Reference Negative | Total |\n"
         "| --- | --- | --- | --- |\n"
         f"| Positive | {tp} (TP) | {fp} (FP) | {tp + fp} |\n"
         f"| Negative | {fn} (FN) | {tn} (TN) | {fn + tn} |\n"
         f"| **Total** | **{pos_n}** | **{neg_n}** | **{len(records)}** |\n\n"
         "| Metric | Estimate (95% CI) |\n"
         "| --- | --- |\n"
-        f"| Sensitivity | {sens*100:.1f}% ({results['sensitivity_wilson_95ci'][0]*100:.1f}%–{results['sensitivity_wilson_95ci'][1]*100:.1f}%) |\n"
-        f"| Specificity | {spec*100:.1f}% ({results['specificity_wilson_95ci'][0]*100:.1f}%–{results['specificity_wilson_95ci'][1]*100:.1f}%) |\n"
-        f"| PPV | {ppv*100:.1f}% ({results['ppv_wilson_95ci'][0]*100:.1f}%–{results['ppv_wilson_95ci'][1]*100:.1f}%) |\n"
-        f"| NPV | {npv*100:.1f}% ({results['npv_wilson_95ci'][0]*100:.1f}%–{results['npv_wilson_95ci'][1]*100:.1f}%) |\n"
-        f"| LR+ / LR- | {lr_pos} / {lr_neg} |\n"
+        f"| Sensitivity | {percent_ci(sens, results['sensitivity_wilson_95ci'])} |\n"
+        f"| Specificity | {percent_ci(spec, results['specificity_wilson_95ci'])} |\n"
+        f"| PPV | {percent_ci(ppv, results['ppv_wilson_95ci'])} |\n"
+        f"| NPV | {percent_ci(npv, results['npv_wilson_95ci'])} |\n"
+        f"| LR+ / LR- | {lr_pos if lr_pos is not None else 'NA'} / {lr_neg if lr_neg is not None else 'NA'} |\n"
         f"| ROC-AUC (DeLong) | {auc:.3f} ({auc_ci[0]:.3f}–{auc_ci[1]:.3f}) |\n"
     )
     return results, roc_spec, md

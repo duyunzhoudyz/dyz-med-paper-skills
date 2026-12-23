@@ -3,8 +3,8 @@
 
 Pure Python stdlib; strictly read-only on input CSV (columns: study, tpos, tneg, cpos, cneg; optional subgroup).
 Features:
-  - Automatic 0.5 continuity correction for studies with zero cells (recorded transparently).
-  - Exact DerSimonian-Laird pooled RR, 95% CI, Cochran's Q, tau^2, I^2, and 95% Prediction Interval (k >= 3).
+  - Recorded 0.5 correction for zero cells; double-zero and all-event studies require review.
+  - DerSimonian-Laird pooled RR, 95% CI, Cochran's Q, tau^2, I^2, and approximate 95% Prediction Interval (k >= 3).
   - Leave-one-out sensitivity analysis for every study.
   - Optional subgroup stratification (e.g., latitude band for Colditz 1994 BCG dataset).
   - Emits results JSON, individual-study Markdown table, and a plot_clinical_svg.py-compatible `forest` spec.
@@ -97,10 +97,10 @@ def pool_dl(studies: list[dict]) -> dict:
         "pooled_rr": round(math.exp(mu_re), 4),
         "ci_95": [round(math.exp(mu_re - 1.959963984540054 * se_re), 4), round(math.exp(mu_re + 1.959963984540054 * se_re), 4)],
         "prediction_interval_95": pi_95,
-        "q_stat": round(q, 2),
+        "q_stat": round(q, 2) if df else None,
         "df": df,
-        "tau2": round(tau2, 4),
-        "i2_pct": round(i2, 1),
+        "tau2": round(tau2, 4) if df else None,
+        "i2_pct": round(i2, 1) if df else None,
         "weights_pct": weights_pct,
     }
 
@@ -121,7 +121,11 @@ def analyze_meta(
     studies: list[dict] = []
     for row in reader:
         label = (row["study"] or "").strip()
-        tp, tn, cp, cn = int(row["tpos"]), int(row["tneg"]), int(row["cpos"]), int(row["cneg"])
+        tp, tn, cp, cn = (int(row[key] or "") for key in ("tpos", "tneg", "cpos", "cneg"))
+        if min(tp, tn, cp, cn) < 0 or tp + tn == 0 or cp + cn == 0:
+            raise ValueError(f"第 {reader.line_num} 行计数必须非负，且两组人数均须大于零")
+        if tp == cp == 0 or tn == cn == 0:
+            raise ValueError(f"第 {reader.line_num} 行两组均无事件或均为事件，需确认分析方案，不能自动校正")
         corr = 0.5 if min(tp, tn, cp, cn) == 0 else 0.0
         tp_c, tn_c, cp_c, cn_c = tp + corr, tn + corr, cp + corr, cn + corr
         nt_c, nc_c = tp_c + tn_c, cp_c + cn_c
@@ -179,7 +183,7 @@ def analyze_meta(
         "tool": "meta_analysis/1.0",
         "generated_at": timestamp or datetime.now(timezone.utc).isoformat(),
         "input": {"path": input_path.name, "sha256": sha_bytes(raw), "k": len(studies)},
-        "model": "DerSimonian-Laird random-effects (log Risk Ratio)",
+        "model": "DerSimonian-Laird random-effects (log Risk Ratio)" if len(studies) > 1 else "Single-study risk ratio (no pooling)",
         "overall": {k: v for k, v in overall.items() if k != "weights_pct"},
         "studies": clean_studies,
         "subgroups": subgroups,
@@ -198,17 +202,21 @@ def analyze_meta(
         }
         for s in clean_studies
     ]
-    forest_items.append({
-        "label": "Random-Effects Pooled (DL)",
-        "events_t": f"{sum(s['tpos'] for s in clean_studies)}/{sum(s['ttotal'] for s in clean_studies)}",
-        "events_c": f"{sum(s['cpos'] for s in clean_studies)}/{sum(s['ctotal'] for s in clean_studies)}",
-        "weight": 100.0,
-        "estimate": overall["pooled_rr"],
-        "ci_low": overall["ci_95"][0],
-        "ci_high": overall["ci_95"][1],
-        "pooled": True,
-    })
-    pi_txt = f"; 95% PI {overall['prediction_interval_95'][0]:.2f}–{overall['prediction_interval_95'][1]:.2f}" if overall["prediction_interval_95"] else ""
+    footnote = "Single study: no pooling; heterogeneity not estimable."
+    if len(studies) > 1:
+        forest_items.append({
+            "label": "Random-Effects Pooled (DL)",
+            "events_t": f"{sum(s['tpos'] for s in clean_studies)}/{sum(s['ttotal'] for s in clean_studies)}",
+            "events_c": f"{sum(s['cpos'] for s in clean_studies)}/{sum(s['ctotal'] for s in clean_studies)}",
+            "weight": 100.0,
+            "estimate": overall["pooled_rr"],
+            "ci_low": overall["ci_95"][0],
+            "ci_high": overall["ci_95"][1],
+            "pooled": True,
+        })
+        footnote = f"Heterogeneity: Q = {overall['q_stat']:.2f} (df = {overall['df']}), tau² = {overall['tau2']:.4f}, I² = {overall['i2_pct']:.1f}%"
+        if overall["prediction_interval_95"]:
+            footnote += f"; 95% PI {overall['prediction_interval_95'][0]:.2f}–{overall['prediction_interval_95'][1]:.2f}"
     forest_spec = {
         "kind": "forest",
         "scale": "log",
@@ -217,7 +225,7 @@ def analyze_meta(
         "xlabel": "Risk Ratio (95% CI, log scale)",
         "favours_left": "Favours Treatment",
         "favours_right": "Favours Control",
-        "footnote": f"Heterogeneity: Q = {overall['q_stat']:.2f} (df = {overall['df']}), tau² = {overall['tau2']:.4f}, I² = {overall['i2_pct']:.1f}%{pi_txt}",
+        "footnote": footnote,
         "items": forest_items,
         "computed_by": "meta_analysis/1.0",
         "source_sha256": sha_bytes(raw),
@@ -229,11 +237,12 @@ def analyze_meta(
     ]
     for s in clean_studies:
         md_lines.append(f"| {s['study']} | {s['tpos']}/{s['ttotal']} | {s['cpos']}/{s['ctotal']} | {s['weight_pct']:.1f}% | {s['rr']:.2f} ({s['ci_low']:.2f}–{s['ci_high']:.2f}) |")
-    md_lines.append(
-        f"| **Random-Effects Pooled (DL)** | **{sum(s['tpos'] for s in clean_studies)}/{sum(s['ttotal'] for s in clean_studies)}** | "
-        f"**{sum(s['cpos'] for s in clean_studies)}/{sum(s['ctotal'] for s in clean_studies)}** | **100.0%** | "
-        f"**{overall['pooled_rr']:.2f} ({overall['ci_95'][0]:.2f}–{overall['ci_95'][1]:.2f})** |"
-    )
+    if len(studies) > 1:
+        md_lines.append(
+            f"| **Random-Effects Pooled (DL)** | **{forest_items[-1]['events_t']}** | "
+            f"**{forest_items[-1]['events_c']}** | **100.0%** | "
+            f"**{overall['pooled_rr']:.2f} ({overall['ci_95'][0]:.2f}–{overall['ci_95'][1]:.2f})** |"
+        )
     return results, forest_spec, "\n".join(md_lines) + "\n"
 
 

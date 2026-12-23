@@ -85,15 +85,18 @@ description: >-
 - 软件、包、版本、随机种子和预期输出；
 - 计划外分析如何标记。
 
+按问题选填模板第 4 节的样本量、回归诊断和预测模型验证记录，第 5 节的缺失数据记录。只需写作或解释时，核对既有证据并列缺口，不补跑统计。预测建模、重新校准、外部验证是不同动作，分别确认数据权限和执行范围。
+
 向用户展示计划、尚未解决的问题和会改变结论的选择。只有收到明确批准后才进入执行；计划变更后重新记录版本和批准。
 
 ### 5. 生成并运行最小脚本
 
-- 沿用项目已经批准的统计引擎；没有既定选择时优先生成可独立运行的 R 脚本。对于高频标准化统计汇总，也可直接运行本技能自带的零依赖标准库脚本并绑定输入哈希：
+- 沿用项目已经批准的统计引擎；没有既定选择时优先生成可独立运行的 R 脚本。对于高频标准化统计汇总，核实当前版本的授权和[统计适用范围](references/methodology-references.md)后，也可运行本技能自带的零依赖标准库脚本并绑定输入哈希：
   - `scripts/table1_summary.py`（基线表含 Mean±SD、Median[IQR]、缺失数及两组/多分类 Yang & Dalton `|SMD|`）；
   - `scripts/km_survival.py`（精确 Kaplan-Meier 估计、Greenwood 95% CI、Number-at-Risk 表与 Log-rank 检验，并直接输出绘图规格）；
   - `scripts/meta_analysis.py`（二分类 DerSimonian-Laird 随机效应合并、95% 预测区间、亚组与留一法敏感性分析，并输出森林图规格）；
   - `scripts/diagnostic_accuracy.py`（2×2 交叉表、Wilson 95% CI、PPV/NPV/LR+/LR- 与 DeLong ROC-AUC 95% CI，并输出 ROC 规格）。
+- 这些 CLI 不会代核授权。先核实预设阈值、组别、事件方向、编码、缺失与排除规则。若当前输入与规则不符，暂停对应分析。脚本不承担插补、回归拟合、样本量计算或预测模型内外部验证；缺审批或工具时只交付方案。诊断 ROC 不能当成模型验证报告。
 - 使用项目相对路径或明确的输入参数，不写死个人目录。
 - 在脚本中保存样本筛选、变量转换、模型公式、随机种子、包版本和会话信息。
 - 缺少依赖时报告缺项和安装命令，等待用户决定；不要自动安装。
@@ -173,4 +176,4 @@ paper/data/stats/session-info.txt
 - `scripts/diagnostic_accuracy.py`：诊断试验 2×2、Wilson 95% CI、PPV/NPV/LR+/LR- 与 DeLong ROC-AUC。
 - [统计分析计划模板](templates/statistical-analysis-plan.md)
 - [虚构队列示例](examples/worked-example-cohort.md)
-- [方法学与报告规范](references/methodology-references.md)
+- [方法学、四项独立复算与不可比较条件](references/methodology-references.md)
