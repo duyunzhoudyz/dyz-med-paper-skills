@@ -28,7 +28,7 @@ description: >-
 - 临床重要阈值或重要区间、来源和预设状态；
 - 相对效应对应的基线风险，以便在适当时转换为绝对效应。
 
-输入不完整时先列出缺项，不猜测方向、单位、阈值或参考组。
+材料不全时先解释仍可核实的部分，再列缺项。不猜测方向、单位、阈值或参考组。用户只问临床意义时不撰写结果或讨论；明确同时要求结果段时，客观数字和临床解释分开交付。
 
 ## 工作流
 
@@ -37,8 +37,8 @@ description: >-
 - 确认估计值、区间和阈值在同一尺度、同一方向和同一时间点。
 - 对“分数越低越好”的量表统一方向后再比较。
 - 对比值型指标确认无效值是 `1`；对差值型指标确认无效值是 `0`。
-- 相对效应不能单独说明临床影响时，补充同一时间点的绝对风险差或预期绝对效应。
-- 发现单位、参考组、区间或方向冲突时停止分类并请求澄清。
+- 相对效应不能单独说明临床影响时，只引用已有同一时间点的绝对效应；没有时注明缺项，不自行换算。
+- 发现单位、参考组、区间或方向冲突时，只暂停受影响结局的判断，列出各版本定位，请作者核实。
 
 ### 2. 确认临床重要阈值
 
@@ -64,7 +64,7 @@ description: >-
 | 区间同时包含重要获益和重要伤害 | 临床解释高度不确定 |
 | 无可信阈值或尺度不匹配 | `indeterminate`，只报告大小和精确度 |
 
-表中“区间”指与分析计划一致的区间。边界恰等于阈值时，不写成“已排除”。
+表中“区间”指与分析计划一致的区间。区间跨越或触及可信且适用的阈值时为 `uncertain`，不能写成“已排除”。
 
 ### 4. 生成逐结局解释表
 
@@ -91,14 +91,23 @@ description: >-
 
 ## 输出
 
-建议交付：
+先给一句可用解释，再列来源位置（版本、结果编号或表行列、阈值出处）及待核项。逐结局记录放在稿外，不把临床判断写进客观结果段。
+
+合成示例：“曲线检验的 P 值很小，能说有临床获益吗？” / “Does this small log-rank P value establish clinical benefit?”
+
+> 不能。暴露组的 36 个月无事件生存率估计值较高。log-rank 检验比较整条生存曲线，不能据此判定这一时点的差异具有临床重要性，也不能证明因果关系。
+>
+> No. Estimated event-free survival was higher in the exposed group at 36 months. The log-rank test compares the survival curves. It does not establish clinical importance at that time point or causality.
+
+依据：合成观察性队列 `01_cohort_strobe` 的 `results/km-results.json`。`groups.Exposed` 与 `groups.Unexposed` 的 `survival_at_ticks["36.0"]` 分别为 88.7% 和 68.2%（按一位小数展示），`log_rank_test.p_value` 为 0.000128。待核：请作者提供同一时点的组间效应估计及区间、可追溯的适用阈值。缺可信阈值时为 `indeterminate`，不是无获益。
+
+需保存并获授权时，可交付：
 
 - `paper/data/stats/clinical-interpretation.md`：面向作者的逐结局表；
 - `paper/data/stats/clinical-interpretation.yaml`：可供后续写作引用的结构化判断；
 - 未解决问题清单和阈值来源清单。
 
-本技能只提供解释，不修改统计输出。若需要重新估计、转换尺度或补充绝对效应，交回 `dyz-med-analyze`；若要判断结论
-对模型、缺失数据或偏倚假设是否稳健，交给 `dyz-med-sensitivity`。
+本技能只提供解释，不修改统计输出。重新估计或转换尺度属于 `dyz-med-analyze`，稳健性判断属于 `dyz-med-sensitivity`。只有明确请求相关任务时才分工，执行分析另需当前方案批准。缺包时注明未执行，请统计人员提供相应输出。
 
 ## 完成标准
 

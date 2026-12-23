@@ -14,6 +14,8 @@ description: >-
 用户明确要求标题、摘要、关键词或摘要压缩时使用。完整正文尚未形成时，可以生成标为“临时版”的摘要骨架，
 但不得把计划中的方法或预期结果写成已完成事实。
 
+“只翻译已有摘要” / “Translate my abstract without rewriting it” 属于 `dyz-med-translate`，不重写结论。缺少翻译能力时注明未执行，请双语审阅者按原文逐句核对。只要求一项时不附送标题、关键词、其他章节或整稿。只给结果表时可据已核数字写临时结果句，不从表头推定设计、入组过程或研究目的。
+
 ## 所需输入
 
 - 最终或当前版本的引言、方法、结果和讨论；
@@ -39,7 +41,7 @@ description: >-
 
 ### 2. 生成标题候选
 
-提供 2–3 个不改变证据强度的标题，并说明差异。优先包含目标人群、主要暴露或干预、结局和研究设计。避免
+仅在请求包含标题时，提供 2–3 个不改变证据强度的标题，并说明差异。优先包含目标人群、主要暴露或干预、结局和研究设计。避免
 无意义开头、未定义缩写、宣传性措辞和观察性研究的因果动词。
 
 ### 3. 从正文提取摘要
@@ -62,21 +64,37 @@ description: >-
 
 ### 5. 生成关键词
 
-关键词与题目、研究对象和设计一致。可用 MeSH 等权威词表核对英文词；本地中文词表仅作候选参考，未命中时
+仅在请求包含关键词时生成，与题目、研究对象和设计一致。可用 MeSH 等权威词表核对英文词；本地中文词表仅作候选参考，未命中时
 标为待人工核对，不编造主题词或标识符。
 
 ### 6. 双语一致性检查
 
-中英文版本分别核对样本量、统计值、方向、术语、结论强度和各自字数。翻译不能补写任一版本缺失的信息。
+中英摘要从同一版正文和已确认结果逐句对齐。核对分析人群、组别与参照、分母、结局和时间点、效应尺度与单位、区间、否定及因果强度；分别计数。若表格和正文冲突，列出两处定位，只暂停依赖该事实的中英文句子。作者确认来源后再同步复核两版，不凭一种语言补造另一版的事实。
+
+单独安装时若缺结果自查清单，按上述字段人工逐项对照原输出。注明实际检查范围与未执行的检查，不能将人工摘录称为自动对账通过。
 
 ## 输出
 
-默认写入 `paper/sections/05-abstract.md`，同时给出：
+先交请求范围内的可编辑文本，再另列来源位置与待核项。按需附以下记录；只有获准保存时才写入约定位置（建议 `paper/sections/05-abstract.md`），不覆盖原稿：
 
 - 采用的期刊要求、来源与核对日期；
 - 中英文计数结果；
 - 数值一致性检查；
 - 待作者确认的问题。
+
+### 合成队列示例
+
+“根据这版正文，只写摘要的中英文结果和结论。” / “Draft only the Results and Conclusion in Chinese and English from this version.”
+
+> **结果**：暴露组和未暴露组的 36 个月 Kaplan–Meier 无事件生存率估计值分别为 88.7% 和 68.2%。
+>
+> **结论**：这项模拟观察性队列中的未调整比较不能证明暴露具有预防作用。
+>
+> **Results:** At 36 months, Kaplan–Meier estimates of event-free survival were 88.7% in the exposed group and 68.2% in the unexposed group.
+>
+> **Conclusion:** This unadjusted comparison in a synthetic observational cohort does not establish a preventive effect of exposure.
+
+来源：`01_cohort_strobe` 教学稿的 Methods、Results 和 Discussion；`results/km-results.json` 中 `groups.Exposed` 与 `groups.Unexposed` 的 `survival_at_ticks["36.0"]`。待核：该输出未列两组时点估计的区间，不能用整条曲线的 log-rank P 值替代。此处只示范所请两节，未核期刊要求。
 
 ## 验收标准
 

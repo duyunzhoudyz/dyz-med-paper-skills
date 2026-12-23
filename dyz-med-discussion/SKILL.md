@@ -19,7 +19,9 @@ description: >-
 - 关键文献、矛盾证据、证据审计结果；
 - 目标期刊与适用报告规范。
 
-缺少关键文献或结果来源时，可先搭讨论骨架，但把未核实位置明确留在内部问题清单中。
+按请求只写明确指定的段落。只需脱敏的相关材料，无需先建项目。缺文献时可写有据的研究发现，暂不作外部比较。来源冲突时列出不同版本与位置，只暂停受影响的句子；完全没有依据才给骨架并说明最少还缺什么。
+
+“只解释临床意义”属于 `dyz-med-interpret`。仅在明确要求多项交付时分工，不因写讨论就启动分析、检索或整稿。缺少解释记录或相关技能时，请临床审阅者核对估计、区间与阈值，标记未核，不把观察性关联升级为疗效。
 
 ## 核心原则
 
@@ -44,7 +46,7 @@ description: >-
 - 差异可能来自哪些可证实的方法学或临床因素；
 - 是否存在阴性、矛盾或更新的证据。
 
-需要补充当前文献时，使用可用的权威检索工具并记录检索日期与来源。只看摘要时，明确“摘要级核实”，
+仅在请求涵盖检索且允许访问时，使用可用的权威检索工具并记录检索日期与来源。只看摘要时，明确“摘要级核实”，
 不写摘要未支持的细节。
 
 ### 3. 写解释与机制
@@ -83,8 +85,30 @@ description: >-
 
 ## 输出
 
-默认写入 `paper/sections/04-discussion.md`。如补充了新文献，同步更新引用记录或待核查清单，不在章节末尾
-单独生成参考文献块。
+先交请求的可编辑段落。稿外另列来源位置（原稿与结果版本、表行列或字段、已有论断编号）和待核项，明确需要谁补什么。经授权保存时可用 `paper/sections/04-discussion.md`，不覆盖原稿。新增文献记入引用记录或待核查清单，不在章节末尾单列参考文献。
+
+合成示例：“只改讨论第一段，保留两组数字。” / “Revise only the opening paragraph of the Discussion. Keep both estimates.”
+
+> 在这项模拟观察性队列研究中，暴露组和未暴露组的 36 个月无事件生存率估计值分别为 88.7% 和 68.2%。这项比较未调整混杂因素，不能据此认定暴露可预防事件。
+>
+> In this synthetic observational cohort, estimated event-free survival at 36 months was 88.7% in the exposed group and 68.2% in the unexposed group. This unadjusted comparison does not establish that exposure prevented events.
+
+依据：教学案例 `01_cohort_strobe` 的方法说明及 `results/km-results.json` 中 `groups.Exposed`、`groups.Unexposed` 各自的 `survival_at_ticks["36.0"]`。待核：若要进一步讨论调整后的关联，请作者提供对应模型输出和区间。这里只示范两种语言的写法，按请求选择，不写回结果段。
+
+### 带教修订：只在要求教学时展开
+
+“教我改这段讨论，为什么不能写成疗效？” / “Show me how to revise this paragraph. Why can’t I claim a treatment effect?”
+
+用学生自己的原段和研究设计。先给改句，再对照原句指出问题、来源位置及更改的推断强度，最后留一道独立迁移练习。缺原段时请学生提供脱敏摘录，不把合成句冒充学生原话。“先指出问题，别改”只给定位和理由，不给改稿或写回。
+
+沿用上面的合成队列，假设学生在讨论草稿第 1 段写下下句：
+
+- 改句：“暴露组的 36 个月无事件生存率估计值较高，但这项未调整的观察性比较不能确定暴露是否预防事件。” / “Estimated event-free survival at 36 months was higher in the exposed group, but this unadjusted observational comparison cannot establish prevention.”
+- 原句：“暴露组的 36 个月无事件生存率更高，证明暴露能预防事件。” / “Higher 36-month event-free survival in the exposed group proves that exposure prevented events.”
+- 依据：上方两组时点估计支持描述差异。`log_rank_test.p_value` 对应曲线比较，不能排除基线差异的影响。把“证明预防”改成描述关联，保留原来的组别、时间点和结局。待核：若要写调整后比较，请提供相应输出。
+- 独立迁移练习：另一份合成门诊记录显示，参加随访者 30 天内再入院比例较低，未调整出院时病情。作者写“随访有效预防再入院”。请独立改写，标出证据只支持什么，并说明还需核对哪个因素。/ “Patients who attended follow-up had a lower 30-day readmission proportion. The comparison was not adjusted for illness severity at discharge. Rewrite ‘Follow-up prevented readmission’ and justify your wording.”
+
+先让学生作答，再按其回答反馈是否保留比较方向、结局和时间点，能否解释为什么关联不足以证明疗效。练习不附标准答案，不把示范记成学生已掌握或真实教学评测。
 
 ## 验收标准
 
