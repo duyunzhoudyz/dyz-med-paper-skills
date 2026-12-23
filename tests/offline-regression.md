@@ -53,6 +53,26 @@ G1 的四类数值参考与预设容差在[方法说明](../dyz-med-analyze/refe
 
 G3 见[真实宿主回执](evaluation-protocol.md)，G4 与 G7 见[盲评及试点](writing-blind-review.md)。这些需要独立的人和环境。未完成时只保留候选实现。公开教学案例不能充当隐藏题，受限 Word 副本须经目标 Word 实机确认才可开放。
 
+### RC5 补充核验（2026-12-24）
+
+以下结果对应冻结提交 `b8b75db`，不计入离线回归。原件及逐项记录保存在本机 `tests/results/`，未随仓库分发。
+
+G1：从 [EQUATOR Network](https://equator-network.org/reporting-guidelines/stard/) 取得 STARD 2015 两种格式的原件。30 个主项展开为 34 条。对条文做 Unicode NFKC 规范化并去除空白后，两份原件逐条一致。候选清单的编号和顺序一致，英文转述仍待专业人员复核。冻结版导出的 `checklist_sha256` 仍为空，补充记录见 `medpaper-v05-rc5-stard/source-receipt.json`。
+
+| STARD 2015 原件 | SHA-256 |
+|---|---|
+| [PDF](https://equator-network.org/reporting-guidelines/stard/STARD-2015-checklist.pdf) | `932aa134d1819949fe299063122f27ad0523573d730c0d02c58c97707ea336a3` |
+| [DOCX](https://equator-network.org/reporting-guidelines/stard/STARD-2015-Checklist.docx) | `95bcc6c2eb5e4800ea7d907ac1f6b4fdc29ffec8d5254170dabb20d7ba26fcce` |
+
+G6：两款软件分别对 6 份合成稿接受、拒绝本轮修订。24 份副本用两款软件分别重开，正文和修订状态均符合对照。另有 4 份受限样本全部停止回写，只交付定位表。22 份输入文件均未改变。
+
+| 实测软件 | 原稿批注匹配 | 同一软件渲染与对照逐像素一致 | 观察到的差异 |
+|---|---|---|---|
+| LibreOffice Writer 26.2.7.3 | 9/10 | 10/12 | 含域的受限样本有一处批注未匹配。另存含图样本时图片位置变化。 |
+| GenOffice 0.15.259 | 10/10 | 10/12 | 另存表格样本时增加了一个段落和表格边框。 |
+
+逐项结果见 `medpaper-v05-rc5-office/manifest.json`。上述实测仅覆盖指定版本和样本，不保证任意文档的版式保真。Microsoft Word 实机测试和人工签收未执行。
+
 ## 离线约束
 
 入口先运行护栏自检，再在父进程与所有获准子进程启用Python审计钩子。DNS、socket操作、系统shell和未获准进程启动被拒绝。仅接受当前Python执行四个既有业务脚本或其字节完全相同的临时副本；子进程使用 `-I -X utf8 -B`（隔离模式忽略环境编码设置，因此显式启用UTF-8），从校验过的字节执行，并禁止再创建进程。四脚本是 passport、结果对账、PRISMA计数、题录身份核对。模型CLI、`python -c` 和冒用脚本名均在启动前被拒绝。
