@@ -330,18 +330,21 @@ class SavedExport:
     def lookup(self, row):
         source = {'provider': self.provider, 'artifact_id': self.artifact_id}
         numbers = set()
+        invalid = None
         for key, pattern in IDENTIFIERS.items():
             value = row.get(key, '').strip().lower()
             if value:
                 if not re.fullmatch(pattern, value):
-                    return source, 'invalid_' + key
+                    invalid = invalid or 'invalid_' + key
+                    continue
                 numbers.update(self.index.get((key, value), []))
         if not numbers:
             has_id = any(text(row.get(k)) for k in IDENTIFIERS)
-            return source, 'identifier_not_in_export' if has_id else 'identifier_missing'
-        if len(numbers) > 1:
+            return source, invalid or ('identifier_not_in_export' if has_id else 'identifier_missing')
+        # 任一标识符无效时，其他标识符的命中仅供复核，不能确认原文身份。
+        if invalid or len(numbers) > 1:
             source['candidate_records'] = sorted(numbers)
-            return source, 'ambiguous_identifier'
+            return source, invalid or 'ambiguous_identifier'
         source['record_number'] = numbers.pop()
         return source, None
 
@@ -532,7 +535,7 @@ def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", b
                 "claim_support": {"status": "not_assessed", "reason": "题录身份不裁定论断支持关系"}}
         if blocked_reason or invalid or transport is None:
             item["reason"] = blocked_reason or invalid or "offline_no_response"
-            if local and invalid == 'ambiguous_identifier':
+            if local and 'candidate_records' in query:
                 notices = [dict(notice, candidate_record_number=number) for number in query['candidate_records']
                            for notice in transport.records[number - 1][1]]
                 if notices:

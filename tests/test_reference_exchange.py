@@ -248,6 +248,67 @@ class ReferenceExchangeTests(unittest.TestCase):
                               for r, item in zip(rows, items)}
                     self.assertEqual(actual, {'ris': ('7', ['甲', '乙']), 'bibtex': (volume, ['甲', coauthor])})
 
+    def test_bibtex_number_and_ris_issue_must_agree_before_merging(self):
+        ris = self.put('one.ris', 'TY  - JOUR\nTI  - 合成\nDO  - 10.5555/a\nIS  - 3\nER  -\n')
+        for number in ('3', '4'):
+            bib = self.put('two.bib', '@article{x,title={合成},doi={10.5555/a},number=' + number + '}')
+            for paths in ([ris, bib], [bib, ris]):
+                name = number + paths[0].stem
+                with self.subTest(case=name):
+                    data = self.library(paths, '--zotero', name=name)
+                    items = json.loads((self.root / name / 'zotero.csl.json').read_bytes())
+                    if number == '3':
+                        self.assertEqual((len(data['merges']), data['warnings']), (1, []))
+                        self.assertEqual([i['issue'] for i in items], ['3'])
+                        continue
+                    self.assertEqual((len(data['records']), data['merges']), (2, []))
+                    self.assertEqual(data['warnings'][0]['code'], 'IDENTIFIER_CONFLICT')
+                    self.assertEqual(data['warnings'][0]['fields'], ['issue'])
+                    self.assertEqual({r['provenance'][0]['format']: i['issue'] for r, i in zip(data['records'], items)},
+                                     {'ris': '3', 'bibtex': '4'})
+
+    def test_nbib_coauthor_conflict_keeps_each_byline_in_both_input_orders(self):
+        for tag in ('AU', 'FAU'):
+            base = f'PMID- 123\nTI  - 合成\nAID - 10.5555/a [doi]\n{tag} - 甲\n{tag} - '
+            one = self.put('one.nbib', base + '乙\n')
+            for coauthor in ('乙', '丙'):
+                two = self.put('two.nbib', base + coauthor + '\n')
+                for paths in ([one, two], [two, one]):
+                    name = tag + coauthor + paths[0].stem
+                    with self.subTest(case=name):
+                        data = self.library(paths, '--zotero', name=name)
+                        items = json.loads((self.root / name / 'zotero.csl.json').read_bytes())
+                        bylines = [[a['literal'] for a in i['author']] for i in items]
+                        if coauthor == '乙':
+                            self.assertEqual((bylines, len(data['merges']), data['warnings']), ([['甲', '乙']], 1, []))
+                            continue
+                        self.assertEqual(bylines, [['甲', '乙' if p == one else '丙'] for p in paths])
+                        self.assertEqual(data['merges'], [])
+                        self.assertEqual([r['provenance'][0]['path'] for r in data['records']], list(map(str, paths)))
+                        self.assertEqual(data['warnings'][0]['code'], 'IDENTIFIER_CONFLICT')
+                        self.assertEqual(data['warnings'][0]['fields'], ['authors'])
+
+    def test_nbib_conflicting_explicit_dois_never_enter_identity_or_csl(self):
+        for n, (first, second, other) in enumerate([('AID', 'LID', 'a'), ('AID', 'LID', 'b'),
+                                                     ('AID', 'AID', 'b'), ('LID', 'LID', 'b')]):
+            with self.subTest(tags=(first, second), other=other):
+                path = self.put('keys.nbib', f'PMID- 123\nTI  - 合成\nAID - 123 [pii]\n{first} - 10.5555/A [doi]\n'
+                                             f'{second} - https://doi.org/10.5555/{other} [doi]\n')
+                data = self.library([path], '--zotero', name=str(n))
+                folder = self.root / str(n)
+                row = data['records'][0]
+                batch = verify.read_references((folder / data['batches'][0]).read_bytes(), '.json')[0]
+                item = json.loads((folder / 'zotero.csl.json').read_bytes())[0]
+                self.assertIn('10.5555/A [doi]', row['provenance'][0]['raw_fields'][first])
+                self.assertIn(f'https://doi.org/10.5555/{other} [doi]', row['provenance'][0]['raw_fields'][second])
+                if other == 'a':
+                    self.assertEqual((row['doi'], batch['doi'], item['DOI']), ('10.5555/a',) * 3)
+                    self.assertEqual(data['warnings'], [])
+                else:
+                    self.assertEqual((row['doi'], batch['doi'], batch['pmid']), ('', '', '123'))
+                    self.assertNotIn('DOI', item)
+                    self.assertEqual([(w['code'], w['field']) for w in data['warnings']], [('FIELD_CONFLICT', 'doi')])
+
     def test_refworks_optional_and_lowercase_tags_preserve_source_and_pages(self):
         path = self.put('records.txt', 'RT Journal Article\nT1 合成条目\nA1 甲\nAD \nJF 期刊\nYR 2026\nvo 12\nIS 2\nOP 20-23\n')
         data = self.library([path], '--source', 'wanfang', '--zotero')
@@ -433,6 +494,26 @@ class ReferenceExchangeTests(unittest.TestCase):
                 notices = item['publication_notices']
                 self.assertEqual([(n['candidate_record_number'], n['kind']) for n in notices], expected)
                 self.assertEqual(report['retraction_alerts'], [{'id': 'R', 'retraction_status': 'candidate_notice', 'notices': notices}])
+
+    def test_invalid_pmid_preserves_candidate_notices_from_valid_doi_only(self):
+        target = {'title': '合成', 'doi': '10.5555/a'}
+        for provider, clean, alert in [('openalex', {'is_retracted': False}, {'is_retracted': True}),
+                                       ('europepmc', {'pubType': 'Journal Article'}, {'pubType': 'Retracted Publication'})]:
+            saved = verify.SavedExport(provider, 'saved', [dict(target, **clean), dict(target, **alert),
+                                                           dict(target, doi='10.5555/b', pmid='N/A', **alert)])
+            for pmid, reason in [('', 'ambiguous_identifier'), ('N/A', 'invalid_pmid')]:
+                with self.subTest(provider=provider, pmid=pmid):
+                    report = verify.verify([dict(target, id='R', pmid=pmid)], saved)
+                    row = report['records'][0]
+                    self.assertEqual((report['conclusion'], row['identity_status'], row['reason']),
+                                     ('unverified', 'unverified', reason))
+                    self.assertEqual(row['source'].get('candidate_records'), [1, 2])
+                    self.assertNotIn('record_number', row['source'])
+                    self.assertEqual((report['integrity_status'], row['retraction_status']), ('candidate_notice',) * 2)
+                    notices = row['publication_notices']
+                    self.assertEqual([(n['candidate_record_number'], n['kind']) for n in notices], [(2, 'retraction')])
+                    self.assertEqual(report['retraction_alerts'], [{'id': 'R', 'retraction_status': 'candidate_notice', 'notices': notices}])
+                    self.assertEqual(report['network_requests'], 0)
 
     def test_ambiguous_identifiers_missing_title_and_missing_identifier_do_not_pass(self):
         rows = [{'id': 'A', 'doi': '10.5555/x', 'pmid': '222', 'title': 'Example'},

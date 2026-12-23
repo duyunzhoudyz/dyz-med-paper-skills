@@ -145,13 +145,19 @@ def xml_records(text):
     return records
 
 
-def normalize(fields):
+def normalize_doi(value):
+    return re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)', '', value.strip(), flags=re.I).strip().lower()
+
+
+def normalize(fields, *, conflicts=None):
     def pick(*keys):
         return next((fields[k][0].strip() for k in keys if fields.get(k) and fields[k][0].strip()), '')
-    doi = pick('DO', 'doi')
-    if not doi:
-        doi = next((v.split(' [doi]')[0] for tag in ('AID', 'LID') for v in fields.get(tag, []) if v.endswith('[doi]')), '')
-    doi = re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)', '', doi, flags=re.I).strip().lower()
+    values = [*fields.get('DO', []), *fields.get('doi', [])]
+    values.extend(v[:-5] for tag in ('AID', 'LID') for v in fields.get(tag, []) if v.lower().endswith('[doi]'))
+    dois = {normalize_doi(v) for v in values if v.strip()}
+    if len(dois) > 1 and conflicts is not None:
+        conflicts.append('doi')
+    doi = dois.pop() if len(dois) == 1 else ''
     year = re.search(r'\b(\d{4})\b', pick('PY', 'Y1', 'DP', 'year'))
     author = pick('AU', 'A1', 'FAU', 'author').split(' and ')[0]
     return {'title': pick('TI', 'T1', 'title'), 'doi': doi, 'pmid': pick('PMID', 'pmid'),
@@ -260,8 +266,10 @@ def author_names(values):
             for name in re.split(r'[;；、，]|(?<=[\u3400-\u9fff]),| and ', value) if name.strip()]
 
 
-def mapped_record(fields, *, ris=False):
+def mapped_record(fields, *, ris=False, bibtex=False):
     mapping = {key: ALIASES[label(key)] for key in fields if label(key) in ALIASES}
+    if bibtex and 'number' in fields:
+        mapping['number'] = 'issue'
     if not {'title', 'doi', 'pmid'}.intersection(mapping.values()):
         raise ValueError('No recognized title, DOI or PMID column/label')
     values, bylines = {}, []
@@ -280,7 +288,7 @@ def mapped_record(fields, *, ris=False):
         if not entries:
             continue
         if target == 'doi':
-            entries = [normalize({'DO': [v]})['doi'] for v in entries]
+            entries = [normalize_doi(v) for v in entries]
         elif target == 'year':
             entries = [m[0] for v in entries if (m := re.search(r'(?<!\d)[12]\d{3}(?!\d)', v))]
         if len(set(entries)) > 1:
@@ -348,7 +356,7 @@ def csl_record(item):
         row[target], mapping[key] = value.strip(), target
     if not row.get('type') or not any(row[k] for k in ('title', 'doi', 'pmid')):
         raise ValueError('CSL item requires type and a title or identifier')
-    row['doi'] = normalize({'DO': [row['doi']]})['doi']
+    row['doi'] = normalize_doi(row['doi'])
     authors = item.get('author', [])
     if not isinstance(authors, list):
         raise ValueError('Expected a CSL author array')
@@ -445,11 +453,18 @@ def import_files(paths, *, source=None, encoding='auto'):
             origin = {'input_sha256': digest, 'record_number': index, 'raw_fields': fields,
                       'path': str(path), 'format': fmt, 'source': source or 'local'}
             if fmt in {'table', 'labels', 'ris', 'bibtex'}:
-                row, origin['field_map'], conflicts = mapped_record(fields, ris=fmt == 'ris')
+                row, origin['field_map'], conflicts = mapped_record(fields, ris=fmt == 'ris', bibtex=fmt == 'bibtex')
             elif fmt == 'csl':
                 row, origin['field_map'], conflicts = csl_record(fields)
             else:
-                row, conflicts = normalize(fields), []
+                conflicts = []
+                row = normalize(fields, conflicts=conflicts)
+                # NBIB lists authors in order; the XML reader only extracts the first author.
+                if fmt == 'nbib':
+                    names = author_names(fields.get('AU') or fields.get('A1') or fields.get('FAU') or [])
+                    if names:
+                        row['first_author'] = names[0]
+                        row['authors'] = [{'literal': name} for name in names]
             if any(len(row[k]) > 4000 for k in IDENTITY):
                 raise ValueError(f'Record {index}: identity field exceeds 4000 characters')
             locator = {'record': index, 'input_sha256': digest}
