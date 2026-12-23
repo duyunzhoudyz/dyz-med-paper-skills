@@ -71,7 +71,9 @@ description: >-
 - 准确位置；
 - 回应立场 `response_stance`：`ACCEPT`、`PARTIAL`、`DISAGREE_WITH_REASON` 或 `NEEDS_AUTHOR_INPUT`；
 - 独立的问题处理状态：`open / in_progress / awaiting_verification / verified_closed`；
-- 稳定问题 ID、`critical / major / minor` 严重度，以及关闭所需的检查与证据。
+- 稳定问题 ID、`critical / major / minor / suggestion` 严重度，以及关闭所需的检查与证据。
+
+导师批注沿用原编号和锚点。只在获准副本上修改；逐条列原文、改文、理由及未处理原因。保留未做的分析、待确认事项和有理由未采纳项。只要定位表时，不改文档。无法保真时交付定位表，保留原件。
 
 ACCEPT 表示采纳立场，不证明修改已完成；不同意且理由完整也不自动关闭问题。明确区分已回应、已实施和已验证关闭。
 三条均已回复、仅一条完成验证时必须写“回复 3/3，已验证关闭 1/3”，其余两条保持实际未结状态。

@@ -26,7 +26,11 @@ python <skill_dir>/scripts/blind_rereview_pack.py reconcile \
   --report paper/revisions/blind-check/reconcile-report.json
 ```
 
-仅当盲检 `reconciled` 且相关科学/数值检查为 `current` 时，问题状态才可进入 `verified_closed`。
+按稳定 `id` 对照。`responses` 中 `response` 是实际回复，`change_locator` 与 `verdicts` 中 `blind_check_locator` 都填 `quote:修改稿内唯一短引文`。删除、不同意、复杂表图和只能定位页码的意见需另交人工复核，不以空引文代替。保留原始评论和所有未解决编号。缺少当前正文、引文不唯一、版本改变或两处定位不一致，均不能当作正文解决。
+
+分别读取 `responded_count`（有回复）、`implemented_count`（改动定位见于当前文本）和 `blind_resolved_count`（盲检填报且找到位置）。位置出现不证明修改正确，也不能证明修改前后的差异。`reconciled` 只代表没有发现表间冲突。计入有效关闭前，须确认真实改动、独立复核范围、执行完成、适用性、输入有效性、领域结论明确支持和相应证据。只回复未改稿时保持开放。
+
+For every comment use one stable ID. Supply the current manuscript and identical unique `quote:` excerpts for both locators. Count replies, located changes and independently checked resolutions separately. Matching text alone cannot close a scientific issue.
 
 ## 2. Word 原生修订稿（Tracked Changes）交付
 

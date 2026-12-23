@@ -9,6 +9,14 @@ description: >-
 
 # 医学论文结果部分撰写
 
+## 先交作者需要的内容
+
+若作者给出已核实的汇总表、研究设计、分析人群和主要结局，先写可编辑段落，再列数字出处和最少待确认项。只读请求不改稿。作者说「只写结果」时不新增讨论、分析或整个项目。明确要求解释时，另起一段标明解释范围，交给讨论或解读职责；只装本技能时交付结果并指出还需谁复核。
+
+每个主要结果用同一 `analysis_id` 对照表格、正文和双语摘要。记录表号、行列、版本、组别和参照、分母、结局时间、单位、精度与模型。来源冲突时列出两处原值和定位，只暂停受影响句，不能因某个版本更新就自行选数。作者明确选定后，保留旧记录，重核相关段落和批准。未调整组间比较不能写成疗效。生存率不是简单事件比例，曲线检验的 P 值不代表单个时间点差异。
+
+Deliver the requested text first, followed by the source cells and unresolved choices. Keep interpretation separate. Do not infer missing denominators or authorize a new analysis.
+
 ## 写作前提
 
 优先读取：

@@ -26,7 +26,7 @@ import stat
 import sys
 from xml.sax.saxutils import escape
 import xml.etree.ElementTree as ET
-from zipfile import ZIP_DEFLATED, ZipFile
+from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 CP_NS = "http://schemas.openxmlformats.org/package/2006/metadata/core-properties"
@@ -524,7 +524,8 @@ def build_tracked_docx(
     output_path.parent.mkdir(parents=True, exist_ok=True)
     with ZipFile(output_path, "w", ZIP_DEFLATED) as zf:
         for part_name, xml_str in xml_parts.items():
-            zf.writestr(part_name, xml_str)
+            # The revision date lives in OOXML. A local ZIP clock would invalidate reproducible receipts.
+            zf.writestr(ZipInfo(part_name), xml_str, compress_type=ZIP_DEFLATED)
 
     return {
         "tool": "export_tracked_docx/2.0",

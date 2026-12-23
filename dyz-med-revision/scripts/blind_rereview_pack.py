@@ -38,6 +38,25 @@ def ensure_plain_path(path: Path) -> Path:
     return abs_p.resolve()
 
 
+def by_id(rows, label):
+    if not isinstance(rows, list):
+        raise ValueError(f'{label} 需要数组')
+    index = {}
+    for row in rows:
+        key = row.get('id') if isinstance(row, dict) else None
+        if type(key) not in (str, int) or not str(key).strip() or str(key).strip() in index:
+            raise ValueError(f'{label} 编号缺失或重复')
+        index[str(key).strip()] = row
+    return index
+
+
+def located(locator, text):
+    if not isinstance(locator, str) or not locator.startswith('quote:') or not text:
+        return False
+    quote = locator[6:].strip()
+    return bool(quote) and quote in text and text.find(quote) == text.rfind(quote)
+
+
 def build_blind_packet(comments_path: Path, manuscript_path: Path, out_dir: Path, force: bool = False) -> dict:
     c_p = ensure_plain_path(comments_path)
     m_p = ensure_plain_path(manuscript_path)
@@ -61,11 +80,11 @@ def build_blind_packet(comments_path: Path, manuscript_path: Path, out_dir: Path
 
     # Strip any author response fields if accidentally present in input comments JSON.
     sanitized_comments = []
-    for item in comments:
-        if not isinstance(item, dict) or not item.get("id") or not item.get("original_text"):
+    for cid, item in by_id(comments, 'comments').items():
+        if not isinstance(item.get('original_text'), str) or not item['original_text'].strip():
             raise ValueError("每条审稿意见必须包含 id 与 original_text")
         sanitized_comments.append({
-            "id": str(item["id"]),
+            "id": cid,
             "reviewer": str(item.get("reviewer", "Reviewer")),
             "severity": str(item.get("severity", "major")),
             "original_text": str(item["original_text"]),
@@ -81,7 +100,7 @@ def build_blind_packet(comments_path: Path, manuscript_path: Path, out_dir: Path
         },
         "instructions": (
             "盲审自检：请仅阅读 revised_manuscript_text 与 sanitized_comments，不要读取作者回复信。"
-            "在 blind-verdicts-template.json 中逐条填写 blind_check_status 与稿件实际定位后再运行 reconcile。"
+            "在 blind-verdicts-template.json 中逐条填写 blind_check_status 与 quote:正文唯一短引文 后再运行 reconcile。"
         ),
         "sanitized_comments": sanitized_comments,
         "revised_manuscript_text": m_raw.decode("utf-8-sig"),
@@ -107,25 +126,35 @@ def build_blind_packet(comments_path: Path, manuscript_path: Path, out_dir: Path
 
 
 def reconcile_verdicts(verdicts_doc: dict, responses_doc: dict, manuscript_path: Path | None = None) -> dict:
-    verdicts = {str(v["id"]): v for v in verdicts_doc.get("verdicts", [])}
-    responses = responses_doc.get("responses") if isinstance(responses_doc, dict) else responses_doc
-    if not isinstance(responses, list):
-        raise ValueError("responses JSON 需要 responses 数组")
+    if not isinstance(verdicts_doc, dict):
+        raise ValueError('需要盲检记录对象')
+    verdicts = by_id(verdicts_doc.get('verdicts'), 'verdicts')
+    responses = by_id(responses_doc.get('responses') if isinstance(responses_doc, dict) else responses_doc, 'responses')
+    if not verdicts and not responses:
+        raise ValueError('没有待核意见')
 
     conflicts: list[dict] = []
-    ready_to_close = 0
+    resolved = responded = implemented = 0
+    manuscript = None
     freshness = "unverified"
     if manuscript_path is not None:
         m_p = ensure_plain_path(manuscript_path)
-        actual_sha = sha_bytes(m_p.read_bytes())
-        if actual_sha == verdicts_doc.get("manuscript_sha256"):
+        raw = m_p.read_bytes()
+        if sha_bytes(raw) == verdicts_doc.get("manuscript_sha256"):
             freshness = "current"
+            manuscript = raw.decode('utf-8-sig')
         else:
             freshness = "stale"
             conflicts.append({"id": "*", "code": "MANUSCRIPT_STALE", "detail": "修改稿哈希已变更，盲审记录已过期"})
 
-    for resp in responses:
-        cid = str(resp.get("id", ""))
+    for cid in verdicts:
+        if cid not in responses:
+            conflicts.append({'id': cid, 'code': 'MISSING_RESPONSE', 'detail': '盲检意见未列入回复表'})
+    for cid, resp in responses.items():
+        replied = isinstance(resp.get('response'), str) and bool(resp['response'].strip())
+        changed = located(resp.get('change_locator'), manuscript)
+        responded += int(replied)
+        implemented += int(changed)
         stance = str(resp.get("response_stance", "")).upper()
         claimed_status = str(resp.get("status", "open"))
         v = verdicts.get(cid)
@@ -136,8 +165,19 @@ def reconcile_verdicts(verdicts_doc: dict, responses_doc: dict, manuscript_path:
         if bstat not in VALID_BLIND:
             conflicts.append({"id": cid, "code": "INVALID_BLIND_STATUS", "detail": f"非法盲检状态: {bstat}"})
             continue
-        if bstat == "resolved_in_text" and not str(v.get("blind_check_locator") or "").strip():
-            conflicts.append({"id": cid, "code": "RESOLVED_WITHOUT_LOCATOR", "detail": "resolved_in_text 必须提供正文实际定位"})
+        if claimed_status == 'verified_closed':
+            if not changed:
+                conflicts.append({'id': cid, 'code': 'CLOSURE_WITHOUT_CHANGE', 'detail': '没有可定位的改动'})
+            if not replied or stance not in ('ACCEPT', 'PARTIAL'):
+                conflicts.append({'id': cid, 'code': 'CLOSURE_WITHOUT_RESPONSE', 'detail': '缺少明确的采纳回复'})
+        if bstat == 'resolved_in_text':
+            locator = v.get('blind_check_locator')
+            if not located(locator, manuscript):
+                conflicts.append({'id': cid, 'code': 'RESOLVED_WITHOUT_LOCATOR', 'detail': '须在当前正文唯一匹配 quote:短引文'})
+            elif changed and resp['change_locator'].strip() != locator.strip():
+                conflicts.append({'id': cid, 'code': 'LOCATOR_MISMATCH', 'detail': '回复和盲检定位不同，需人工复核'})
+            else:
+                resolved += 1
         if stance == "ACCEPT" and bstat != "resolved_in_text":
             conflicts.append({
                 "id": cid,
@@ -150,15 +190,16 @@ def reconcile_verdicts(verdicts_doc: dict, responses_doc: dict, manuscript_path:
                 "code": "PREMATURE_VERIFIED_CLOSED",
                 "detail": f"问题标为 verified_closed，但盲审状态为 {bstat}",
             })
-        elif bstat == "resolved_in_text" and freshness != "stale":
-            ready_to_close += 1
 
     return {
         "tool": "blind_rereview_pack/1.0",
         "checked_at": datetime.now(timezone.utc).isoformat(),
         "manuscript_freshness": freshness,
-        "total_items": len(responses),
-        "blind_resolved_count": ready_to_close,
+        "total_items": len(responses.keys() | verdicts.keys()),
+        "responded_count": responded,
+        "implemented_count": implemented,
+        "blind_resolved_count": resolved,
+        "scientific_acceptance": "not_assessed",
         "status": "reconciled" if not conflicts else "conflicts_found",
         "conflicts": conflicts,
     }

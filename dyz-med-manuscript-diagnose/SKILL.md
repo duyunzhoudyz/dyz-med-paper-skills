@@ -16,7 +16,7 @@ description: >-
 
 ## 核心原则
 
-1. 原稿和原始附件只读，解析结果写入新文件。
+1. 原稿和原始附件只读。默认在对话中回答；请求保存报告时才另存，不覆盖已有文件，不写回项目状态。
 2. 诊断是快速分诊，不冒充完整统计复核、证据审计、报告规范认证或真实同行评议。
 3. 不根据“像 AI 的文风”推断作者是否使用 AI；披露状态只依据作者说明和稿件中实际声明。
 4. 不把缺少某个常见附件自动判为错误；先核对稿件类型和目标期刊。
@@ -74,7 +74,9 @@ description: >-
 - `minor`：局部文字、结构或格式问题；
 - `suggestion`：可选优化。
 
-每条问题写明位置、证据、影响和建议动作。不要只给抽象评分。
+优先使用同一版本现有的结果、证据、规范、注册与修回记录。按稿件版本和来源哈希核对，旧版保留历史但标为待重核。未运行、缺附件及范围外分开列出，不把未提供的章节算作缺失。只在明确请求综合核查时执行可用的只读专项步骤，不重算统计或代做专业判断。
+
+沿用问题编号，跨章节同一冲突列一次，保留每处原句、定位、证据位置和版本。逐项说明影响、动作、责任人、复核条件和状态。只暂停相关结论的确认，不影响其他章节。不能确认来源时并列候选，不替作者选数。
 
 ### 6. 给出优先顺序
 
@@ -83,13 +85,25 @@ description: >-
 
 ## 输出
 
-默认交付：
+首屏最多列三项，按严重度排序，注明其余数量及其中的严重问题数，完整清单附后。只问「先看」不生成改稿、回复信或新分析。只有用户要文件时，另存以下材料：
 
 - `paper/diagnostics/manuscript-diagnostic-report.md`
 - `paper/runtime/asset-inventory.yaml`
 - `paper/runtime/extraction-warnings.md`（如有解析问题）
 
-若用户只需要对话内报告，可直接按同等结构呈现。
+已有结构化发现时，可用 [只读汇总器](scripts/review_findings.py) 核实版本、合并同一编号和统计有效关闭。脚本不搜索新的医学问题。
+
+### 本地只读汇总 / Read-only triage
+
+```text
+python -B <本技能目录>/scripts/review_findings.py qc/first-look.json --root .
+```
+
+在论文项目目录执行。由助手从已有检查整理输入，不要求作者填写。`manuscript` 是项目内 UTF-8 原稿的 `{path, sha256}`，`not_run` 是未执行的检查名数组。`findings` 的每一行提供 `id`、`severity`、`location`、`quote`（唯一原文）、`source`（同形文件绑定）、`source_locator`（来源原文唯一短引文）、`impact`、`action`、`owner_role`、`recheck`。同一编号按出现位置各填一行。无来源时 `source` 为 null，说明缺什么，不能关闭。表格或报告无法定位时保留原始报告并转人工，不伪造短引文。
+
+`status` 默认 `open`。已明确复核的行另填 `verified_closed`、`verification_check_id` 和独立 `evidence:{path,sha256}`。该 UTF-8 JSON 记录的 `id` 对应复核编号、`issue_id` 对应问题编号，保留 `manuscript`、`source`、`quote`、`source_locator`、`reviewer_role`。只有 `execution_status: completed`、`applicability: applicable`、`domain_result: {namespace: issue_review, value: supports_closure}` 且全部定位和字节匹配，才计入有效关闭。输入变化后保留历史，逐条重核。脚本不能识别虚假签名，也不从数值对账推断医学正确性。
+
+Output goes to stdout only. Exit 0 means no open items in the supplied list, 1 means pending findings or unverified manuscript, 2 means blocked input. Review `not_run` separately. This does not inspect unlisted risks or authenticate reviewers.
 
 ## 验收标准
 
