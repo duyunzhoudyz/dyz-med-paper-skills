@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Check numeric/citation counts, explicit phrase pairs and local semantic cues. Offline."""
 import argparse
+from bisect import bisect_left
 from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -39,18 +40,21 @@ GROUPS = _aliases({
     'placebo': '安慰剂组|placebo group', 'case': '病例组|case group',
     'exposed': '暴露组|exposed group', 'unexposed': '未暴露组|非暴露组|unexposed group',
 })
+# In "week 3 group A", matching "3 group" would mask the visit number and lose the arm.
 GROUP = re.compile(r'(?<![a-z0-9])(?:' + _terms(GROUPS) + r'|group\s+([a-z]|\d+)(?![a-z0-9])|'
-                   r'([a-z]|\d+)\s*(?:组|group\b)|([a-d])(?=\s*[:=]))', re.ASCII)
+                   r'([a-z]|\d+)\s*(?:组|group\b(?!\s+[a-z]\b))|([a-d])(?=\s*[:=]))', re.ASCII)
 UNITS = _aliases({
     'mg': 'mg|毫克', 'g': 'g|克', 'kg': 'kg|千克|公斤', 'μg': 'μg|ug|mcg|微克', 'ng': 'ng|纳克',
     'mL': 'ml|毫升', 'L': 'l|升', 'μL': 'μl|微升', 'mmHg': 'mmhg|毫米汞柱', 'mmol': 'mmol|毫摩尔',
     'mol': 'mol|摩尔', 'mm': 'mm|毫米', 'cm': 'cm|厘米', 'm': 'm|米', 'IU': 'iu|国际单位',
     'points': 'points|point|分', 'percentage points': 'percentage points|percentage point|个百分点',
 })
-UNIT = re.compile(r'(' + _terms(UNITS) + r')(?![a-z])((?:\s*/\s*[a-zμ]+(?:[²2])?)*)')
+UNIT = re.compile(r'(' + _terms(UNITS) + r')(?![a-z])')
 TIMES = _aliases({'day': '天|日|day|days|d', 'week': '周|星期|week|weeks|wk|wks',
                   'month': '个月|月|month|months|mo|mos', 'year': '年|year|years|yr|yrs',
                   'hour': '小时|时|hour|hours|hr|hrs|h', 'minute': '分钟|min|minutes|minute'})
+DENOMINATORS = UNITS | TIMES
+DENOMINATOR = re.compile(r'\s*/\s*((?:' + _terms(DENOMINATORS) + r')(?![a-zμ])|[a-zμ]+)([²2]?)')
 TIME_AFTER = re.compile(r'[- ]*(' + _terms(TIMES) + r')(?!(?<=[a-z])[a-z])')
 TIME_BEFORE = re.compile(r'\b(day|week|month|year|hour|minute)\s*$', re.ASCII)
 EFFECTS = _aliases({
@@ -111,6 +115,36 @@ def _pair(signals, code, labels, values, respectively):
     signals.extend((code, f'{label}: {value}') for (_, label), (_, value) in zip(labels, values))
 
 
+def _group_visits(times, groups, values):
+    if len(times) == 1:
+        return [times[0][1]] * len(groups)
+    if len(times) == len(groups):
+        # A visit can precede or follow its pair, but adjacent triples must not overlap.
+        end = -1
+        for (t, _), (g, _), (v, _) in zip(times, groups, values):
+            if min(t, g, v) <= end:
+                return []
+            end = max(t, g, v)
+        return [visit for _, visit in times]
+
+    # Shared visit labels must lead or trail nonempty runs of complete group–value pairs.
+    cuts = []
+    for pos, _ in times:
+        count = bisect_left(groups, (pos,))
+        if count != bisect_left(values, (pos,)):
+            return []
+        cuts.append(count)
+    if cuts[0] == 0:
+        cuts.append(len(groups))
+    elif cuts[-1] == len(groups):
+        cuts.insert(0, 0)
+    else:
+        return []
+    if any(a >= b for a, b in zip(cuts, cuts[1:])):
+        return []
+    return [visit for (_, visit), a, b in zip(times, cuts, cuts[1:]) for _ in range(a, b)]
+
+
 def _inference(text):
     if re.search(r'\b(?:prov(?:e[sd]?|en)|confirm\w*|establish\w*)\b|证明|证实|确证', text, re.ASCII):
         return 'proof'
@@ -149,21 +183,25 @@ def _signals(sentence):
                 signals.append(('EFFECT_MEASURE_CHANGED', f'{label}: {value}'))
         unit = UNIT.match(right)
         if unit:
-            suffix = re.sub(r'\s+', '', unit[2])
-            suffix = re.sub(r'/[a-z]+', lambda m: '/' + TIMES.get(m[0][1:], m[0][1:]), suffix)
-            value = f'{value} {UNITS[unit[1]]}{suffix}'
+            value = f'{value} {UNITS[unit[1]]}'
+            end = unit.end()
+            while part := DENOMINATOR.match(right, end):
+                value += f'/{DENOMINATORS.get(part[1], part[1])}{part[2]}'
+                end = part.end()
             signals.append(('UNIT_CHANGED', value))
         if not (re.search(r'\bp\s*=?\s*$|\bci\s*[:=]?\s*$', left, re.ASCII) or re.match(r'\s*ci\b', right, re.ASCII)):
             values.append((start, value))
     respectively = '分别' in text or 'respectively' in text
-    # Even a single arm needs its visit: separate time–value and group–value counts can hide swaps.
-    visit = times[0][1] if len(times) == 1 and len(groups) == len(values) > 0 else None
-    if visit:
-        groups = [(pos, f'{visit} / {name}') for pos, name in groups]
-    if visit and len(values) > 1:
-        signals.append(('TIMEPOINT_CHANGED', visit))
-    else:
-        _pair(signals, 'TIMEPOINT_CHANGED', times, values, respectively)
+    # Separate time–value and group–value counts can hide swaps across visits.
+    if times and groups and len(groups) == len(values):
+        visits = _group_visits(times, groups, values)
+        if visits:
+            times = [(pos, visit) for (pos, _), visit in zip(groups, visits)]
+            groups = [(pos, f'{visit} / {name}') for (pos, name), visit in zip(groups, visits)]
+        else:
+            signals.extend([(UNCERTAIN, 'TIMEPOINT_CHANGED'), (UNCERTAIN, 'GROUP_VALUE_CHANGED')])
+            times = groups = []
+    _pair(signals, 'TIMEPOINT_CHANGED', times, values, respectively)
     _pair(signals, 'GROUP_VALUE_CHANGED', groups, values, respectively)
 
     # Scope polarity and strength to the assertion, so a negation moved between groups is not cancelled.

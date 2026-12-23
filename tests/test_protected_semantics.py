@@ -167,6 +167,79 @@ class ProtectedSemantics(unittest.TestCase):
                 moved = checker.compare('第3周A组12%；第6周A组18%。', '第6周A组12%；第3周A组18%。')
                 self.assertIn('TIMEPOINT_CHANGED', [f['code'] for f in moved['semantic_findings']])
 
+    def test_multiple_visits_in_one_sentence_bind_each_group_to_its_value(self):
+        full = '第3周A组12%，第3周B组18%，第6周A组18%，第6周B组12%。'
+        shared = '第3周A组12%，B组18%，第6周A组18%，B组12%。'
+        for checker in (protect, module('deai', 'compare_protected')):
+            for source, swapped, reordered in [
+                (full, '第3周A组18%，第3周B组12%，第6周A组12%，第6周B组18%。',
+                 '第6周B组12%，第6周A组18%，第3周B组18%，第3周A组12%。'),
+                (shared, '第3周A组18%，B组12%，第6周A组12%，B组18%。',
+                 'At week 6, group B had 12% and group A had 18%, at week 3 group B had 18% and group A had 12%.'),
+                ('第3周A组12%，B组18%，第6周A组18%，第6周B组12%。',
+                 '第3周A组18%，B组12%，第6周A组12%，第6周B组18%。',
+                 '第3周B组18%，A组12%，第6周B组12%，第6周A组18%。'),
+            ]:
+                with self.subTest(checker=checker.__name__, source=source, change='swap'):
+                    report = checker.compare(source, swapped)
+                    self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'flagged'))
+                    finding = next(f for f in report['semantic_findings'] if f['code'] == 'GROUP_VALUE_CHANGED')
+                    self.assertEqual(finding['severity'], 'critical')
+                    self.assertEqual([r['value'] for r in finding['source']],
+                                     ['3 week / A: 12%', '3 week / B: 18%', '6 week / A: 18%', '6 week / B: 12%'])
+                with self.subTest(checker=checker.__name__, source=source, change='reorder'):
+                    control = checker.compare(source, reordered)
+                    self.assertEqual((control['status'], control['semantic_status']), ('consistent', 'no_flags'))
+            with self.subTest(checker=checker.__name__, change='trailing visits'):
+                control = checker.compare(full, 'Group B had 12% at week 6, group A had 18% at week 6, '
+                                                'group B had 18% at week 3, group A had 12% at week 3.')
+                self.assertEqual((control['status'], control['semantic_status']), ('consistent', 'no_flags'))
+            with self.subTest(checker=checker.__name__, change='repeat labels'):
+                control = checker.compare(full, shared)
+                self.assertEqual((control['status'], control['semantic_status']), ('discrepant', 'no_flags'))
+
+    def test_ambiguous_visit_boundaries_need_review(self):
+        for checker in (protect, module('deai', 'compare_protected')):
+            for target in ('第3周和第6周，A组12%，B组18%，A组18%，B组12%。',
+                           '第3周A组12%，B组第6周18%，A组18%，B组12%。'):
+                with self.subTest(checker=checker.__name__, target=target):
+                    report = checker.compare('第3周A组12%，B组18%，第6周A组18%，B组12%。', target)
+                    self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'needs_review'))
+                    self.assertEqual(report['semantic_findings'][0]['code'], 'SEMANTIC_ALIGNMENT_UNCERTAIN')
+            with self.subTest(checker=checker.__name__, change='overlap'):
+                ambiguous = 'A组12%，B组第3周18%，第6周。'
+                self.assertEqual(checker.compare(ambiguous, ambiguous)['semantic_status'], 'needs_review')
+
+    def test_visit_before_group_preserves_the_group_with_or_without_a_comma(self):
+        for checker in (protect, module('deai', 'compare_protected')):
+            for pattern in ('At week 3 group A had {}%. At week 3 group B had {}%.',
+                            'At week 3, group A had {}%. At week 3, group B had {}%.',
+                            '第3周A组{}%。第3周B组{}%。', '第3周，A组{}%。第3周，B组{}%。'):
+                source = pattern.format(12, 18)
+                with self.subTest(checker=checker.__name__, source=source, change='swap'):
+                    report = checker.compare(source, pattern.format(18, 12))
+                    self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'flagged'))
+                    finding = next(f for f in report['semantic_findings'] if f['code'] == 'GROUP_VALUE_CHANGED')
+                    self.assertEqual([v['value'] for v in finding['source']], ['3 week / A: 12%', '3 week / B: 18%'])
+                with self.subTest(checker=checker.__name__, source=source, change='reorder'):
+                    control = checker.compare(source, '第3周B组18%。第3周A组12%。')
+                    self.assertEqual((control['status'], control['semantic_status']), ('consistent', 'no_flags'))
+
+    def test_dose_denominators_are_preserved_across_languages(self):
+        for checker in (protect, module('deai', 'compare_protected')):
+            for source, target in [('5毫克/千克', '5 mg/kg'), ('5 mg/kg', '5毫克/公斤'),
+                                   ('5毫克 / 千克 / 天', '5 mg/kg/day'), ('5毫克/升', '5 mg/L')]:
+                with self.subTest(checker=checker.__name__, target=target):
+                    report = checker.compare(source, target)
+                    self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'no_flags'))
+            for target, value in [('5毫克', '5 mg'), ('5毫克/升', '5 mg/L'), ('5 mg', '5 mg'), ('5 mg/L', '5 mg/L')]:
+                with self.subTest(checker=checker.__name__, target=target):
+                    report = checker.compare('5毫克/千克', target)
+                    self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'flagged'))
+                    finding = next(f for f in report['semantic_findings'] if f['code'] == 'UNIT_CHANGED')
+                    self.assertEqual(finding['source'][0]['value'], '5 mg/kg')
+                    self.assertEqual(finding['target'][0]['value'], value)
+
     def test_transition_words_do_not_count_as_directions(self):
         report = protect.compare('Moreover, we utilized a matched cohort design.', 'We used a matched cohort design.')
         self.assertNotEqual(report.get('semantic_status'), 'flagged', report)

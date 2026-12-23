@@ -25,7 +25,11 @@ protected.json 是数组，每项包含 id、kind、source、target 四个非空
 
 例如，原文为「A组发生率为12%，B组为18%，未观察到显著差异。」译为「Rates were 12% in group A and 18% in group B. No significant difference was observed.」时，计数相符，未触发上述风险。只交换组名会报 `GROUP_VALUE_CHANGED`。把 `No significant difference` 改为 `A significant difference` 会报 `NEGATION_CHANGED` 和 `SIGNIFICANCE_CHANGED`。这两种改法的 `status` 仍为 `consistent`。
 
-每组独立成句时，若同句明确给出一个时点、一个组别和一个数值，脚本会一起核对这三项。调整整句顺序不影响配对。交换不同组的数值即使不改变总次数，也会报 `GROUP_VALUE_CHANGED`。
+脚本一起核对时点、组别和数值。`At week 3 group A had 12%.` 在 `3` 后加不加逗号，都按第 3 周 A 组的 12% 核对。同句有多个时点时，可以逐组写出时点，也可以像「第3周A组12%，B组18%，第6周A组18%，B组12%。」这样让连续几组共用一个时点。整组重排不改变配对。在两个时点都交换 A、B 组的数值，即使总次数不变，也会报 `GROUP_VALUE_CHANGED`。
+
+重复或省略时点数字仍会影响 `status` 的计数。若无法判定时点对应哪几组，如「第3周和第6周，A组12%，B组18%，A组18%，B组12%。」，会提示 `SEMANTIC_ALIGNMENT_UNCERTAIN`。
+
+斜杠后的分母也按已收录的单位和时间别名核对。`5毫克/千克` 译成 `5 mg/kg` 不会触发单位提示。改成 `5毫克` 或 `5毫克/升` 会报 `UNIT_CHANGED`。
 
 规则检查常见中英文组别与数值、剂量单位、时间点与数值、效应量名称与估计值，以及比较方向、否定、显著性、关联与因果措辞、AI 使用和用途。未支持的同义词、跨行指代、多个结局或模型混排、复合否定和复杂披露可能漏报或误报。请补充确认过的短语对，逐句核对分母、参考组、结局、模型、置信区间、给药频率和作者责任等上下文。不要按词数或单项状态作医学判断。
 
