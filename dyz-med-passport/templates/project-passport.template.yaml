@@ -44,6 +44,10 @@ artifacts: []
 #   version: v1
 #   sha256: <原始文件字节SHA256，64位小写十六进制>
 #   status: draft
+#   depends_on:  # 可选。派生工件绑定实际使用的上游版本；上游也须在 artifacts 登记。
+#     - artifact_id: protocol
+#       version: v1
+#       sha256: <运行时方案原始文件字节SHA256>
 
 checks: []
 # - id: evidence-audit-run-001
@@ -70,7 +74,7 @@ confirmed_facts: []
 open_items: []
 # - id: OPEN-001
 #   issue: ""
-#   severity: major
+#   severity: major  # critical / major / minor / suggestion
 #   needs: ""
 #   owner_role: ""
 #   status: open  # open / in_progress / awaiting_verification / verified_closed

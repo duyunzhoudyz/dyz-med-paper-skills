@@ -1,0 +1,11 @@
+{
+  "mode": "rehearsal",
+  "run_id": null,
+  "candidate_sha256": null,
+  "baseline_sha256": null,
+  "protocol_sha256": null,
+  "host": null,
+  "model": null,
+  "environment": null,
+  "incomplete_tasks": 1
+}

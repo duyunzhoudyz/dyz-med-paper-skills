@@ -6,6 +6,7 @@
 
 - `artifacts` 是当前工件列表。每项 `id` 为项目内稳定标识（例如 `analysis-results`、`screening-records`），不能根据文件名猜身份；同一工件更新时保留 ID。`path` 可保留用户既有的 `structured_results.yaml` 或其他文件名。
 - 每项绑定 `version`（非空字符串，如 `v2`）与 `sha256`（原始文件字节的小写64位SHA256）。文件路径、版本、哈希均明确；不能以mtime、文件存在或版本标签代替字节核对。
+- 派生工件可用 `artifacts[].depends_on` 逐项绑定直接来源。格式同下文 `checks[].inputs`，省略或空数组表示未声明依赖。先核对全体工件，再按依赖关系核验，不要求上游排在前面。比如结果段绑定表、讨论绑定结果段。换表后即使这两段字节没变，两段及其依赖检查和批准也会 `stale`。来源缺失、引用未知或构成循环时报告错误，相关绑定不能算 `current`；无关项仍独立判断。不能单改依赖字段让旧稿变成新稿。
 - 当前列表中的ID唯一；检查运行使用新的唯一 `checks[].id`，不能覆盖旧检查。旧工件快照、已替代批准及变更原因追加到 `history`，未知扩展字段原样保留。检查器不修改、迁移或删除记录。
 - 所有文件引用相对于 `--root`；未给 `--root` 时以 passport 所在目录为根，**不是**当前工作目录，也不自动推断 `paper/` 的父目录。CLI 的 passport 参数和 `--root` 参数本身相对于调用目录解析。
 - 文件引用使用非空正斜杠相对路径；拒绝绝对路径、盘符、反斜杠、空段、`.`、`..`、URL及经符号链接逃出根目录的路径。外部文件应由用户选择合适根目录或显式整理到获准项目范围，不能偷偷复制。定位片段单独写 `locator`，不要拼进 `path`。验证器只读本地引用，不联网、不执行文件。
@@ -92,7 +93,7 @@ human_approvals:
 - `state` 仅允许 `not_confirmed / confirmed / declined`；confirmed/declined 均需非空 targets、role、带时区 confirmed_at 和完整 source。not_confirmed 不证明任何授权；无来源的布尔值或状态字符串不能替代批准。
 - actor_id 可为稳定化名，不强制真实姓名。source.kind 必须 human；reference 和 locator 可定位获准保留的原始人类确认，statement 明确对象、动作及限制。不得编造、由模型自评代替或把研究参与同意扩大为患者发表同意。
 - 已有确认记录被更改、丢失或 targets 变更时，批准不再是当前可用依据。机器只核对结构与字节，输出 `recorded_not_authenticated`，**不能证明人类身份、权限、自由同意、法律有效性或科学适当性**。执行者仍须核对来源、角色、动作和当前用户请求；confirmed 不自动触发分析/上传/提交。
-- `open_items` 保留 id/issue/needs/owner_role，severity 为 `critical / major / minor`；status 为 `open / in_progress / awaiting_verification / verified_closed`。回复、接受意见和完成改动不等于验证关闭。
+- `open_items` 保留 id/issue/needs/owner_role，severity 为 `critical / major / minor / suggestion`；status 为 `open / in_progress / awaiting_verification / verified_closed`。回复、接受意见和完成改动不等于验证关闭。
 - verified_closed 必须有 `verification_check_id` 指向当前 completed 且 applicable 的检查，及 `evidence:{path,sha256}` 定位关闭依据。验证器核对绑定、不解释该领域结论能否支持关闭；消费方仍需审阅。未知严重度或处理状态报错，旧记录缺字段仍标未核实。
 
 ## 5. 只读 CLI 与输出
@@ -124,3 +125,37 @@ Python API：`validate(passport_path: Path, root: Path | None = None) -> dict`�
 计数和数值工具以本合同的 artifacts/inputs/scope/execution_status/applicability/domain_result/report/checked_at 为记录接口，可在自己的输出中附带记录供人审后更新索引；不擅自改 passport。运行前后核对输入字节，变化则报告无法形成稳定绑定，不把混合版本结果登记current。报告不能自哈希：先完成领域报告文件，再由独立检查记录引用它的字节哈希；不要把自身sha256嵌入自身文件。
 
 PRISMA可用 `scope.domain` 与 domain_result.namespace=`prisma_counts`；统计对账可用 `result_consistency`，各自定义领域值及业务CSV/JSON字段，不需要导入此脚本。验证器的输入检查并不代替行级计数、单位/人群判断或数值核对。仅安装任一单技能时，可按同形字段交付独立记录并明确根路径，不强制安装dyz-med-passport。
+
+## 7. 用合成项目练习五轮续写 / Five-round synthetic walkthrough
+
+在源码仓库根目录运行，使用 Python 3.10+ 标准库。演示入口还需要仓库内的修回脚本，单独安装护照技能仍可独立校验。仅使用随脚本提供的虚构数据。不要传入真实项目、审阅材料或批准记录。
+
+Run from the source repository with Python 3.10+ and its standard library. The demo also uses the repository's revision script. The passport validator still works by itself. Use a new directory and only the built-in synthetic material. Never supply a real manuscript, review or approval.
+
+```powershell
+python -B -X utf8 scripts/run_continuity_demo.py --output .tmp/g5-paused --pause
+```
+
+前三轮写结果、改讨论、换表。此时退出。在新终端回到同一仓库，再运行：
+
+The first three rounds write Results, revise Discussion and replace the table. Close the session. In a new terminal, return to the same repository and run:
+
+```powershell
+python -B -X utf8 scripts/run_continuity_demo.py --progress .tmp/g5-paused
+python -B -X utf8 scripts/run_continuity_demo.py --resume .tmp/g5-paused
+python -B -X utf8 scripts/run_continuity_demo.py --progress .tmp/g5-paused
+```
+
+`--progress` 每次从文件重算绑定，只输出 JSON，不写入。第三轮的 `table-v2.csv` 第 2 行把 A 组从 12/100 换成 10/100。旧结果、讨论、相关检查和第二轮的模拟批准显示 `stale`。`design-check` 仍为 `current`。第四轮以新表为准翻译合成摘要，不静默改旧结果。第五轮按意见 M1 修改讨论，只有一处 `quote:` 可定位，仍待独立复核。M2 已回复但未做调整分析，保持 `open`。`mentor-check` 的绑定可以是 `current`，同时结论为 `conflicts_found`。人审未执行，所有模拟批准均无授权效力。
+
+`--progress` recomputes bindings from disk and prints JSON without writing files. Round 3 changes group A from 12/100 to 10/100 in row 2 of `table-v2.csv`. The earlier Results, Discussion, related checks and simulated approval become `stale`. `design-check` stays `current`. Round 4 translates the updated synthetic abstract without silently rewriting Results. Round 5 adds one uniquely locatable `quote:` for M1, pending independent review. M2 has a reply but no adjusted analysis and stays `open`. A `current` binding on `mentor-check` can coexist with `conflicts_found`. No human review took place. Synthetic approvals confer no authority.
+
+也可一次生成五份不可覆盖的快照 `passport-1.json` 至 `passport-5.json`。演示退出码 0 仅表示所请求操作已执行；1 表示读取、合同或写入受阻；2 表示参数错误。独立验证第五轮时，存在保留的过期记录，预期返回 3。请用新路径重跑，不要删除原项目。
+
+Alternatively, create all five snapshots in one run. Existing snapshots are not overwritten. Demo exit code 0 means the requested operation ran, 1 means a read, validation or write was blocked, and 2 indicates invalid arguments. The standalone validator returns 3 for the fifth snapshot because it retains stale records. Use a new destination to repeat the demo.
+
+```powershell
+python -B -X utf8 scripts/run_continuity_demo.py --output .tmp/g5-full
+python -B -X utf8 dyz-med-passport/scripts/validate_passport.py .tmp/g5-full/passport-5.json
+python -B -X utf8 -m unittest discover -s tests -p test_continuity_demo.py -v
+```

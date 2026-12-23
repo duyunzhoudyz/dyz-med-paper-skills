@@ -3,6 +3,7 @@
 
 import argparse
 from datetime import date, datetime
+from graphlib import CycleError, TopologicalSorter
 import hashlib
 import json
 from pathlib import Path
@@ -184,7 +185,8 @@ class Validator:
                 states.append("unverified")
             elif artifact["actual"] is None or artifact["freshness"] == "unverified":
                 states.append("unverified")
-            elif (binding["sha256"] != artifact["actual"]
+            elif (artifact["freshness"] == "stale"
+                  or binding["sha256"] != artifact["actual"]
                   or binding["sha256"] != artifact["sha256"]
                   or binding["version"] != artifact["version"]):
                 self.issue("STALE_BINDING", loc, "Input version or bytes changed", warning=True)
@@ -212,8 +214,36 @@ class Validator:
             "actual": actual, "version": record.get("version"),
             "sha256": record.get("sha256"), "freshness": state,
         }
-        self.report["artifacts"].append({"id": record["id"], "freshness": state})
-        self.states.append(state)
+
+    def dependencies(self, records):
+        # Only derived artifacts need sorting. Source bytes are already checked.
+        pending = {row["id"]: (row["depends_on"], loc + ".depends_on")
+                   for row, loc in records if "depends_on" in row and row["depends_on"] != []}
+        order = TopologicalSorter()
+        for identifier, (inputs, _) in pending.items():
+            parents = inputs if isinstance(inputs, list) else []
+            order.add(identifier, *(item["artifact_id"] for item in parents
+                                    if isinstance(item, dict) and text(item.get("artifact_id"))
+                                    and item["artifact_id"] in pending))
+        try:
+            order.prepare()
+        except CycleError as exc:
+            self.issue("DEPENDENCY_CYCLE", pending[exc.args[1][0]][1],
+                       "Cyclic artifact dependencies: " + ", ".join(exc.args[1]))
+        while order.is_active():
+            ready = order.get_ready()
+            for identifier in ready:
+                artifact = self.artifacts[identifier]
+                upstream = self.bindings(*pending.pop(identifier))
+                artifact["freshness"] = freshness([artifact["freshness"], upstream])
+            order.done(*ready)
+        # Cycles and everything downstream of them cannot establish a current binding.
+        for identifier, artifact in self.artifacts.items():
+            if identifier in pending:
+                artifact["freshness"] = freshness([artifact["freshness"], "unverified"])
+            state = artifact["freshness"]
+            self.report["artifacts"].append({"id": identifier, "freshness": state})
+            self.states.append(state)
 
     def check(self, record, loc):
         before = len(self.report["errors"])
@@ -310,7 +340,7 @@ class Validator:
         self.states.append(state)
 
     def open_item(self, record, loc):
-        for field, allowed in (("severity", ("critical", "major", "minor")),
+        for field, allowed in (("severity", ("critical", "major", "minor", "suggestion")),
                                ("status", tuple(ITEM_STATUS))):
             if field not in record:
                 self.legacy(loc + "." + field)
@@ -334,8 +364,10 @@ class Validator:
             self.legacy("schema_version")
         elif version != "1.1":
             self.issue("UNKNOWN_SCHEMA", "schema_version", "Supported: legacy 1.0 or 1.1")
-        for record, loc in self.records(document, "artifacts"):
+        artifacts = self.records(document, "artifacts")
+        for record, loc in artifacts:
             self.artifact(record, loc)
+        self.dependencies(artifacts)
         for record, loc in self.records(document, "checks"):
             self.check(record, loc)
         approvals = document.get("human_approvals", {})

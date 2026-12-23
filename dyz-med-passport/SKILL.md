@@ -50,6 +50,7 @@ description: >-
 6. 输入内容/版本变化使依赖它的旧检查与批准失效，无关文件不触发全部失效。字节哈希不能识别排版与科学内容：默认 stale；只有明确内容等价证据且重核定位后，才可另建当前版本检查记录，保留旧记录而非改写旧哈希。
 7. 旧1.0或无绑定记录保留为 unverified，未知扩展字段和历史原样保留；未知核心状态明确报错，不能自动升级。问题处理状态与验证关闭分列，回复完成不等于已验证关闭。
 8. 写入前后核实来源，仅修改当前任务相关索引，追加历史并验证 YAML/JSON；只读校验不会替用户重写或批准。
+9. 只问进度时，从磁盘读取最近一次记录，核对实际文件。回答上次做了什么、哪些检查和批准待重核、还缺什么。不要写回状态或创建文件。派生段落可用 `depends_on` 绑定直接来源；换表时，即便正文未变，也要沿依赖逐项重核，保留不相关的检查。
 
 ## 只读版本核验
 
@@ -87,6 +88,7 @@ python -B "<本技能目录>/scripts/validate_passport.py" paper/project-passpor
 
 ## 配套资源
 
+- [五轮合成续写与恢复演示 / Synthetic walkthrough](references/artifact-contract.md)（第 7 节，仅限源码仓库。演示中的模拟批准不代表人审。）
 - [项目状态模板](templates/project-passport.template.yaml)
 - [开放问题提示模板](templates/blocking-report.md)
 - [虚构状态示例](examples/虚构项目状态文件样例.yaml)
