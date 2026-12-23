@@ -156,10 +156,11 @@ def _signals(sentence):
         if not (re.search(r'\bp\s*=?\s*$|\bci\s*[:=]?\s*$', left, re.ASCII) or re.match(r'\s*ci\b', right, re.ASCII)):
             values.append((start, value))
     respectively = '分别' in text or 'respectively' in text
-    # One visit may contain several arms. Pair within that visit, not across the whole report.
-    if len(times) == 1 and len(groups) == len(values) > 1:
-        visit = times[0][1]
+    # Even a single arm needs its visit: separate time–value and group–value counts can hide swaps.
+    visit = times[0][1] if len(times) == 1 and len(groups) == len(values) > 0 else None
+    if visit:
         groups = [(pos, f'{visit} / {name}') for pos, name in groups]
+    if visit and len(values) > 1:
         signals.append(('TIMEPOINT_CHANGED', visit))
     else:
         _pair(signals, 'TIMEPOINT_CHANGED', times, values, respectively)

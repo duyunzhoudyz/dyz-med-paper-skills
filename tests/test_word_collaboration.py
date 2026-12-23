@@ -248,6 +248,56 @@ class WordCollaborationTests(unittest.TestCase):
                 self.assertIn(why, ' '.join(row['restrictions']))
                 self.assertIn(why, (self.root / label / 'changes.md').read_text(encoding='utf-8'))
 
+    def test_hidden_or_unresolved_styles_only_deliver_locations(self):
+        styled = marked(run('旧', '<w:rPr><w:rStyle w:val="Tone"/></w:rPr>'))
+        plain = marked(run('旧'))
+        tone = '<w:style w:type="character" w:styleId="Tone">{}</w:style>'
+        derived = tone.format('<w:basedOn w:val="Base"/>')
+        base = '<w:style w:type="character" w:styleId="Base">{}</w:style>'
+        hidden = '<w:rPr><w:vanish/></w:rPr>'
+        samples = [
+            ('hidden', para(styled), tone.format(hidden), '隐藏'),
+            ('inherited', para(styled), derived + base.format('<w:rPr><w:webHidden/></w:rPr>'), '隐藏'),
+            ('missing', para(styled), '', '样式'),
+            ('orphan', para(styled), derived, '样式'),
+            ('cycle', para(styled), derived + base.format('<w:basedOn w:val="Tone"/>'), '样式'),
+            ('duplicate', para(styled), tone.format('') * 2, '样式'),
+            ('wrong-kind', para(styled), tone.format('').replace('character', 'paragraph'), '样式'),
+            ('paragraph', para('<w:pPr><w:pStyle w:val="Tone"/></w:pPr>' + plain),
+             tone.format(hidden).replace('character', 'paragraph'), '隐藏'),
+            ('default', para(plain), '<w:style w:type="character" w:default="1" w:styleId="Base">'
+             '<w:rPr><w:specVanish/></w:rPr></w:style>', '隐藏'),
+            ('doc-default', para(plain), '<w:docDefaults><w:rPrDefault>' + hidden + '</w:rPrDefault></w:docDefaults>',
+             '隐藏'),
+            ('table', table(plain).replace('<w:tbl>', '<w:tbl><w:tblPr><w:tblStyle w:val="Tone"/></w:tblPr>'),
+             tone.format(hidden).replace('character', 'table'), '隐藏'),
+        ]
+        for name, body, definitions, expected in samples:
+            with self.subTest(sample=name):
+                styles = f'<w:styles xmlns:w="{W[1:-1]}">{definitions}</w:styles>'
+                make_docx(self.source, body, extra={'word/styles.xml': styles})
+                report = self.call(name, [change('旧', '新')], apply=True, code=2)
+                row = report['comments'][0]
+                self.assertEqual((row['status'], row['paragraph'], row['anchor']), ('blocked', 1, '旧'))
+                self.assertIn(expected, ' '.join(row['restrictions']))
+                self.assertIn(expected, (self.root / name / 'changes.md').read_text(encoding='utf-8'))
+                self.assertNotIn('7', self.cli.word.inspect_docx(self.source.read_bytes())[2])
+
+    def test_visible_style_keeps_format_and_ignores_unused_hidden_styles(self):
+        style = '<w:rPr><w:rStyle w:val="Tone"/></w:rPr>'
+        definitions = ('<w:style w:type="character" w:styleId="Base"><w:rPr><w:b/></w:rPr></w:style>'
+                       '<w:style w:type="character" w:styleId="Tone"><w:basedOn w:val="Base"/>'
+                       '<w:rPr><w:vanish w:val="0"/></w:rPr></w:style>'
+                       '<w:style w:type="character" w:styleId="Unused"><w:rPr><w:vanish/></w:rPr></w:style>')
+        styles = baseline.STYLES.replace('</w:styles>', definitions + '</w:styles>')
+        make_docx(self.source, para(marked(run('旧', style))), extra={'word/styles.xml': styles})
+        report = self.call('visible', [change('旧', '新')], apply=True)
+        self.assertEqual(report['comments'][0]['status'], 'applied')
+        for name in (CLEAN, TRACKED):
+            parts = extract(self.root / 'visible' / name)
+            self.assertEqual(parts['word/styles.xml'], styles.encode())
+            self.assertIn(run('新', style).encode(), parts[DOC])
+
     def test_plan_preview_and_response_do_not_count_as_edits_or_close_comments(self):
         make_docx(self.source, para(marked(run('旧'))) + para(marked(run('新分析'), '9') + MATH), note() + note('9'))
         actions = [change('旧', '新'), {'comment_id': '9', 'action': 'needs_analysis', 'reason': '尚未运行'}]

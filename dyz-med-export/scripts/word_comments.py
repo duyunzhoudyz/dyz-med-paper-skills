@@ -16,6 +16,9 @@ REL = '{http://schemas.openxmlformats.org/package/2006/relationships}'
 CT = '{http://schemas.openxmlformats.org/package/2006/content-types}'
 DOC = 'word/document.xml'
 COMMENTS = 'word/comments.xml'
+STYLES = 'word/styles.xml'
+HIDDEN = {W + name for name in ('vanish', 'specVanish', 'webHidden')}
+OFF = ('0', 'false', 'off')
 MARKERS = (W + 'commentRangeStart', W + 'commentRangeEnd', W + 'commentReference')
 REVISION = {W + label for label in ('ins', 'del', 'moveFrom', 'moveTo', 'delText', 'cellIns', 'cellDel', 'cellMerge')}
 
@@ -64,6 +67,7 @@ def _package_limits(parts, trees):
     doc_rels = trees.get('word/_rels/document.xml.rels', ())
     for name, kind, content, rels in [(DOC, 'officeDocument', 'document.main', trees['_rels/.rels']),
                                      (COMMENTS, 'comments', 'comments', doc_rels),
+                                     (STYLES, 'styles', 'styles', doc_rels),
                                      ('word/settings.xml', 'settings', 'settings', doc_rels)]:
         links = [e for e in rels if e.tag == REL + 'Relationship' and e.get('Type') == R + kind]
         entries = [e.get('ContentType') for e in types if e.tag == CT + 'Override' and e.get('PartName') == '/' + name]
@@ -137,7 +141,48 @@ def _plain_run(raw, offsets, run):
                    raw[t_last + len(b'</w:t>'):end])
 
 
-def _paragraph_limits(p, parents, in_fields):
+def _hidden(node):
+    return any(e.tag in HIDDEN and e.get(W + 'val') not in OFF for e in node.iter())
+
+
+def _style_checker(root):
+    # Only follow styles applicable to this selection; unrelated hidden styles may coexist.
+    definitions, defaults = defaultdict(list), defaultdict(list)
+    for style in root.findall(W + 'style'):
+        name = style.get(W + 'styleId')
+        definitions[name].append(style)
+        default = style.get(W + 'default', '0')
+        if default not in OFF:
+            defaults[style.get(W + 'type')].append(name if default in ('1', 'true', 'on') else None)
+    hidden_default = any(_hidden(e) for e in root.findall(W + 'docDefaults'))
+    unknown = '选区样式或继承关系无法唯一核实'
+    hidden = '选区样式含隐藏文字设置'
+
+    def check(node, kind):
+        if root.tag != W + 'styles':
+            return unknown
+        if hidden_default:
+            return hidden
+        refs = [e.get(W + 'val') for e in node.findall(f'{node.tag}Pr/{node.tag}Style')] or defaults[kind]
+        seen = set()
+        while refs:
+            name = refs[0]
+            if len(refs) != 1 or not name or name in seen or len(definitions.get(name, ())) != 1:
+                return unknown
+            style = definitions[name][0]
+            if style.get(W + 'type') != kind:
+                return unknown
+            # Toggle overrides and conditional table formatting cannot prove visibility.
+            if _hidden(style):
+                return hidden
+            seen.add(name)
+            refs = [e.get(W + 'val') for e in style.findall(W + 'basedOn')]
+        return None
+
+    return check
+
+
+def _paragraph_limits(p, parents, in_fields, style_limit):
     reasons = []
     ancestors = []
     parent = parents.get(p)
@@ -147,7 +192,11 @@ def _paragraph_limits(p, parents, in_fields):
     if parent is None or (ancestors and [a.tag for a in ancestors] != [W + 'tc', W + 'tr', W + 'tbl']):
         reasons.append('不在普通正文段或单层表格单元格')
     tags = {e.tag for e in p.iter()} | {e.tag for e in ancestors}
+    if reason := style_limit(p, 'paragraph'):
+        reasons.append(reason)
     for table in (a for a in ancestors if a.tag == W + 'tbl'):
+        if reason := style_limit(table, 'table'):
+            reasons.append(reason)
         table_tags = {e.tag for e in table.iter()}
         if table_tags.intersection({W + 'gridSpan', W + 'vMerge', W + 'hMerge', W + 'cellMerge'}):
             reasons.append('所在表格含合并单元格')
@@ -162,7 +211,7 @@ def _paragraph_limits(p, parents, in_fields):
     if tags.intersection({W + 'drawing', W + 'object', W + 'pict'}):
         reasons.append('选区所在段落含图片或嵌入对象')
     if (any(e.tag not in (W + 'pPr', W + 'r', *MARKERS[:2]) for e in p)
-            or tags.intersection({W + 'vanish', W + 'specVanish', W + 'webHidden', W + 'sdt'})):
+            or W + 'sdt' in tags or _hidden(p)):
         reasons.append('包含隐藏文字、链接、内容控件或其他复杂标记')
     return reasons
 
@@ -173,7 +222,8 @@ def _text(node):
     return {W + 'tab': '\t', W + 'br': '\n', W + 'cr': '\n'}.get(node.tag, '')
 
 
-def _locations(raw, document, notes, limits):
+def _locations(raw, document, notes, limits, styles):
+    style_limit = _style_checker(styles)
     offsets = _run_spans(raw, document, limits)
     parents = {child: node for node in document.iter() for child in node}
     paragraphs = {p: i for i, p in enumerate(document.iter(W + 'p'), 1)}
@@ -228,7 +278,7 @@ def _locations(raw, document, notes, limits):
         p = owners[(start or end or ref)[0]] if start or end or ref else None
         anchor = ''
         if p is not None:
-            reasons.extend(_paragraph_limits(p, parents, in_fields))
+            reasons.extend(_paragraph_limits(p, parents, in_fields, style_limit))
         if not (len(start) == len(end) == len(ref) == 1 and p is not None):
             reasons.append('缺少唯一的批注起止标记或引用，不能推断选区')
         else:
@@ -247,6 +297,8 @@ def _locations(raw, document, notes, limits):
                     target = _plain_run(raw, offsets, children[i + 1])
                     if target is None:
                         reasons.append('选区不是受支持的单个纯文本节点')
+                    elif reason := style_limit(children[i + 1], 'character'):
+                        reasons.append(reason)
                     else:
                         targets[cid] = target
         rows.append({'comment_id': cid, 'author': note.get(W + 'author', '') if note is not None else '',
@@ -269,7 +321,8 @@ def inspect_docx(raw):
     notes = trees.get(COMMENTS, ET.Element(W + 'comments'))
     if notes.tag != W + 'comments':
         limits.append('非标准批注部件')
-    rows, targets = _locations(parts[DOC], document, notes.findall(W + 'comment'), limits)
+    styles = trees.get(STYLES, ET.Element(W + 'styles'))
+    rows, targets = _locations(parts[DOC], document, notes.findall(W + 'comment'), limits, styles)
     used = (e.get(W + 'id', '') for root in trees.values() for e in root.iter())
     first_id = max((int(i) for i in used if re.fullmatch(r'\+?\d{1,10}', i)), default=0) + 1
     if first_id + 2 * len(rows) > 2**31 - 1:

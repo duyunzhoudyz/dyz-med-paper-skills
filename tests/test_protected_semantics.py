@@ -148,6 +148,25 @@ class ProtectedSemantics(unittest.TestCase):
                 self.assertNotEqual(hits[0]['source'], hits[0]['target'])
                 self.assertTrue(hits[0]['detail'])
 
+    def test_single_arm_sentences_keep_each_value_with_its_visit_and_group(self):
+        source = '第3周A组12%；第3周B组18%；第6周A组18%；第6周B组12%。'
+        swapped = '第3周A组18%；第3周B组12%；第6周A组12%；第6周B组18%。'
+        reordered = ('Group B had 12% at week 6. Group A had 12% at week 3. '
+                     'Group A had 18% at week 6. Group B had 18% at week 3.')
+        for checker in (protect, module('deai', 'compare_protected')):
+            with self.subTest(checker=checker.__name__):
+                control = checker.compare(source, reordered)
+                self.assertEqual((control['status'], control['semantic_status']), ('consistent', 'no_flags'))
+                report = checker.compare(source, swapped)
+                self.assertEqual((report['status'], report['semantic_status']), ('consistent', 'flagged'))
+                finding = next(f for f in report['semantic_findings'] if f['code'] == 'GROUP_VALUE_CHANGED')
+                self.assertEqual(finding['severity'], 'critical')
+                self.assertEqual([r['sentence'] for r in finding['source']], [1, 2, 3, 4])
+                self.assertEqual(finding['source'][0]['value'], '3 week / A: 12%')
+                self.assertEqual(finding['target'][0]['value'], '3 week / A: 18%')
+                moved = checker.compare('第3周A组12%；第6周A组18%。', '第6周A组12%；第3周A组18%。')
+                self.assertIn('TIMEPOINT_CHANGED', [f['code'] for f in moved['semantic_findings']])
+
     def test_transition_words_do_not_count_as_directions(self):
         report = protect.compare('Moreover, we utilized a matched cohort design.', 'We used a matched cohort design.')
         self.assertNotEqual(report.get('semantic_status'), 'flagged', report)
