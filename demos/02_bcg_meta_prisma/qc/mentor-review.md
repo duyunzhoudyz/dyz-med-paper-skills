@@ -18,7 +18,7 @@ The average estimate favored vaccination, but the prediction interval included t
 
 复核位置：[教学稿](../manuscript/teaching-draft.md) 的 Discussion。状态：有建议稿，未获作者确认，未关闭。请对照来源和上下文独立复查。
 
-[三处数字绑定](teaching-registry.json)只核对本教学输出。其余文字、伦理、披露及临床适用性未审。
+[三处数字绑定](teaching-registry.json)只核对本教学输出。摘要结论、讨论及临床适用性未审，请独立核对后再使用；伦理与披露另查。
 
 ## 迁移练习
 

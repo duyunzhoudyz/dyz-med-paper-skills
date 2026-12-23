@@ -92,6 +92,15 @@ class TeachingWorkflowTests(unittest.TestCase):
                     self.assertNotIn('[claim:', doc)
                 self.assertTrue((study / 'qc/mentor-review.md').is_file())
 
+    def test_statistical_claims_do_not_certify_abstract_interpretation(self):
+        for folder in self.studies:
+            text = (folder / 'manuscript/teaching-draft.md').read_text(encoding='utf-8')
+            claims = [block for block in text.split('\n\n') if '[claim:' in block]
+            self.assertEqual(len(claims), 3)
+            self.assertFalse(any(any(term in block for term in ('结论：', 'cannot establish', 'need not apply', 'remains unknown')) for block in claims))
+            self.assertIn('结论：', text)
+            self.assertIn('not_assessed', json.loads((folder / 'qc/teaching-evidence.json').read_bytes()).values())
+
     def test_read_only_cohort_report_and_separate_author_revision(self):
         folder = self.studies[0]
         request = folder / 'qc/first-look.json'

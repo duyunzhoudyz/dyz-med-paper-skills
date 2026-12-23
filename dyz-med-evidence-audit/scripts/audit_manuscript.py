@@ -5,9 +5,11 @@ from datetime import datetime, timezone
 import hashlib
 import json
 from pathlib import Path
+from runpy import run_path
 import re
 import unicodedata
 
+quotes = run_path(str(Path(__file__).with_name('quote_locator.py')))
 CLAIM = re.compile(r'\[claim:([A-Za-z][A-Za-z0-9_-]*)\]')
 EVIDENCE = re.compile(r'\[evidence:([^\]\n]+)\]')
 SUPPORT = {'SUPPORTED', 'PARTIAL', 'MISSTATED', 'UNSUPPORTED', 'UNVERIFIABLE', 'CONFLICTING'}
@@ -56,9 +58,10 @@ def paragraphs(text):
         yield start, '\n'.join(pending)
 
 
-def check_citation(claim, source, citation, check, text, manuscript_hash, issue):
+def check_citation(claim, source, evidence, check, text, manuscript_hash, issue):
     """Audit one declared citation without inferring support from identity or a text match."""
     location = claim['id'] + '/' + source
+    citation = evidence.get('citation')
     result = {'claim_id': claim['id'], 'evidence_id': source, 'quote_line': None,
               'current_manuscript_sha256': manuscript_hash, 'human_support_status': claim.get('support_status')}
     if not isinstance(citation, dict):
@@ -101,16 +104,25 @@ def check_citation(claim, source, citation, check, text, manuscript_hash, issue)
     elif reviewed != manuscript_hash:
         issue('CITATION_MANUSCRIPT_CHANGED', location)
 
+    reviewed_source = result['source_sha256'] = check.get('source_sha256')
+    reviewed_id = result['reviewed_reference_id'] = check.get('reference_id')
+    if not (isinstance(reviewed_id, str) and reviewed_id.strip() and isinstance(reviewed_source, str)
+            and re.fullmatch('[0-9a-f]{64}', reviewed_source)):
+        issue('CITATION_SOURCE_BINDING_MISSING', location, 'review')
+        text = None
+    elif reviewed_id != result.get('reference_id') or reviewed_source != evidence.get('sha256'):
+        issue('CITATION_SOURCE_CHANGED', location)
+        text = None
     quote = check.get('quote')
     if not isinstance(quote, str) or not quote.strip():
         issue('CITATION_QUOTE_MISSING', location)
     elif len(quote) > 240:
         issue('CITATION_QUOTE_TOO_LONG', location)
     elif text is not None:
-        start = text.find(quote)
-        if start < 0:
+        start = quotes['position'](text, quote)
+        if start == -1:
             issue('CITATION_QUOTE_NOT_FOUND', location)
-        elif text.find(quote, start + 1) >= 0:
+        elif start == -2:
             issue('CITATION_QUOTE_AMBIGUOUS', location)
         else:
             result['quote_line'] = text.count('\n', 0, start) + 1
@@ -166,7 +178,7 @@ def audit(root, manifest):
             # Locate quotes only in the checked bytes. Legacy sources may be binary.
             if 'citation' in row and actual == row.get('sha256'):
                 try:
-                    citation_texts[identity] = data.decode('utf-8-sig')
+                    citation_texts[identity] = quotes['visible_text'](data.decode('utf-8-sig'))
                 except UnicodeDecodeError:
                     issue('CITATION_SOURCE_UNREADABLE', identity)
     for row in registry.get('claims', []):
@@ -205,7 +217,7 @@ def audit(root, manifest):
                 issue('SOURCE_LOCATOR_MISSING', identity + '/' + str(source), 'review')
             evidence = sources.get(source, {})
             if 'citation' in evidence or source in checks:
-                citation_checks.append(check_citation(row, source, evidence.get('citation'), checks.get(source),
+                citation_checks.append(check_citation(row, source, evidence, checks.get(source),
                                                       citation_texts.get(source), manuscript_hash, issue))
     seen, observed = set(), []
     for line, block in paragraphs(manuscript):

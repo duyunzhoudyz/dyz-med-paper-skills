@@ -35,8 +35,10 @@ def cohort(data):
         'title': 'Event-free survival by exposure in a synthetic observational cohort',
         'intro': 'An apparent separation of survival curves can reflect baseline differences or differential censoring. We asked how estimated event-free survival varied with exposure in a simulated cohort.',
         'methods': 'We grouped synthetic records by baseline exposure. Follow-up ended at the recorded event or censoring time. Kaplan–Meier curves describe event-free survival; a two-sided log-rank test compares the curves without covariate adjustment.',
-        'zh': f"目的：比较模拟观察性队列的无事件生存。方法：按基线暴露分组，采用 Kaplan–Meier 法估计。结果：暴露组和未暴露组的 36 个月无事件生存率分别为 {x} 和 {y}。结论：未调整的组间关联不能证明暴露有保护作用。",
-        'en': f"We compared event-free survival by baseline exposure in a synthetic cohort. At 36 months Kaplan–Meier estimates were {x} for exposed and {y} for unexposed participants. This unadjusted comparison cannot establish prevention.",
+        'zh': f"目的：比较模拟观察性队列的无事件生存。方法：按基线暴露分组，采用 Kaplan–Meier 法估计。结果：暴露组和未暴露组的 36 个月无事件生存率分别为 {x} 和 {y}。",
+        'zh_limit': '结论：未调整的组间关联不能证明暴露有保护作用。',
+        'en': f"We compared event-free survival by baseline exposure in a synthetic cohort. At 36 months Kaplan–Meier estimates were {x} for exposed and {y} for unexposed participants.",
+        'en_limit': 'This unadjusted comparison cannot establish prevention.',
         'results': f"There were {a['events']} events among {a['n']} exposed participants and {b['events']} among {b['n']} unexposed participants. Estimated event-free survival at 36 months was {x} and {y}, respectively (log-rank P = {p:.4f}).",
         'discussion': 'The exposed group had higher estimated event-free survival. The log-rank test compares curves, not the causal effect of exposure. Differences in disease severity or loss to follow-up could contribute to this contrast. Review baseline balance, censoring and a prespecified adjustment plan before interpreting clinical relevance.',
         'limits': 'Synthetic records only. No clinical endpoint adjudication, adjusted estimate or human ethics decision is represented.',
@@ -72,7 +74,7 @@ def cohort_review(folder, timestamp, diagnose, results, write_json, sha_file):
             f"本次只查一处结论，未改稿。未执行：{'、'.join(first['not_run'])}。\n\n"
             f"## {issue['id']} · {issue['severity']}\n\n原文：{finding['quote']}。\n\n"
             f"证据：[生存结果](../results/km-results.json) 第 {occurrence['source_line']} 行的曲线比较。{finding['impact']}\n\n"
-            f"{finding['owner_role']}：{finding['action']}\n\n复核条件：{finding['recheck']} 当前未关闭。仅暂停疗效结论。\n")
+            f"{finding['owner_role']}：{finding['action']}\n\n复核条件：{finding['recheck']}当前未关闭。仅暂停疗效结论。\n")
     (folder / 'qc/first-look.md').write_text(page, encoding='utf-8', newline='\n')
 
     data = json.loads((folder / source['path']).read_bytes())
@@ -126,8 +128,10 @@ def synthesis(data):
         'title': 'BCG vaccination and tuberculosis risk: teaching reanalysis of published trial counts',
         'intro': 'A pooled estimate can conceal substantial variation across settings. We examined the size and dispersion of risk ratios in an existing collection of BCG trials.',
         'methods': 'We reused published aggregate trial counts from the Colditz dataset (metafor dat.bcg). We pooled log risk ratios using DerSimonian–Laird random effects, examined latitude strata descriptively and repeated pooling after omitting each trial. This was not a new systematic search.',
-        'zh': f'目的：用已发表的 BCG 汇总数据演示合并效应与异质性。方法：随机效应再分析。结果：{k} 项试验合并风险比为 {rr}（95% CI {lo:.3f} 至 {hi:.3f}），I² 为 {i2}。结论：平均估计不能直接用于每个地区。',
-        'en': f'We reanalysed aggregate data from {k} BCG trials. The random-effects risk ratio for tuberculosis was {rr} (95% CI {lo:.3f} to {hi:.3f}); I² was {i2}. The average estimate need not apply in each setting.',
+        'zh': f'目的：用已发表的 BCG 汇总数据演示合并效应与异质性。方法：随机效应再分析。结果：{k} 项试验合并风险比为 {rr}（95% CI {lo:.3f} 至 {hi:.3f}），I² 为 {i2}。',
+        'zh_limit': '结论：平均估计不能直接用于每个地区。',
+        'en': f'We reanalysed aggregate data from {k} BCG trials. The random-effects risk ratio for tuberculosis was {rr} (95% CI {lo:.3f} to {hi:.3f}); I² was {i2}.',
+        'en_limit': 'The average estimate need not apply in each setting.',
         'results': f'Across {k} trials, the pooled risk ratio was {rr} (95% CI {lo:.3f} to {hi:.3f}). The 95% prediction interval was {pl:.3f} to {ph:.3f}, with I² = {i2}.',
         'discussion': 'The average estimate favored vaccination, but the prediction interval included the null. Trial-level latitude strata do not establish individual effect modification. No between-subgroup test or proportion of heterogeneity explained was calculated. Coverage of the literature and the risk of bias in each study remain unresolved.',
         'limits': 'Review reconstruction exercise: obtain the protocol, database strategies and dates, screening decisions with reasons, duplicate extraction and independent full-text bias assessments before describing a systematic review. The blank bias chart cannot support a judgment.',
@@ -230,8 +234,10 @@ def diagnostic(data):
         'title': 'Accuracy of an index score against simulated binary reference labels',
         'intro': 'Discrimination over a range of thresholds does not specify how many cases will be missed at a chosen cutoff. We examined both discrimination and errors at a fixed operating point.',
         'methods': 'We compared synthetic index scores with simulated binary reference labels. We used a fixed teaching threshold, Wilson intervals for sensitivity and specificity and a DeLong interval for the area under the ROC curve.',
-        'zh': f'目的：评价模拟评分的判别能力。方法：以模拟二分类标签为参照。结果：{n} 例中，阈值为 {cut:.2f} 时，敏感度为 {sens}，特异度为 {spec}，AUC 为 {auc:.3f}。结论：模拟数据不能确定临床决策阈值。',
-        'en': f'We compared an index score with binary reference labels in {n} synthetic cases. At a cutoff of {cut:.2f}, sensitivity was {sens} and specificity was {spec}. The AUC was {auc:.3f}. Clinical utility remains unknown.',
+        'zh': f'目的：评价模拟评分的判别能力。方法：以模拟二分类标签为参照。结果：{n} 例中，阈值为 {cut:.2f} 时，敏感度为 {sens}，特异度为 {spec}，AUC 为 {auc:.3f}。',
+        'zh_limit': '结论：模拟数据不能确定临床决策阈值。',
+        'en': f'We compared an index score with binary reference labels in {n} synthetic cases. At a cutoff of {cut:.2f}, sensitivity was {sens} and specificity was {spec}. The AUC was {auc:.3f}.',
+        'en_limit': 'Clinical utility remains unknown.',
         'results': f"At the simulation cutoff of {cut:.2f}, there were {cm['tp']} true positives, {cm['fn']} false negatives, {cm['fp']} false positives and {cm['tn']} true negatives. Sensitivity was {sens} (95% CI {snl:.1%} to {snh:.1%}) and specificity was {spec} (95% CI {spl:.1%} to {sph:.1%}). The AUC was {auc:.3f} (95% CI {low:.3f} to {high:.3f}).",
         'discussion': 'False positives and false negatives occurred despite discrimination across thresholds. The simulated class distribution determines the predictive values in this example. Neither an optimal clinical threshold nor clinical benefit can be inferred without independent evaluation in the intended population.',
         'limits': 'No clinical recruitment, blinded reading or real reference-standard procedure is represented. The teaching threshold has no supplied clinical rationale.',
@@ -271,6 +277,8 @@ def build(folder: Path, label: str, timestamp: str, audit, exporter):
                            'evidence_ids': ['E001'], 'source_locators': {'E001': case['locator']},
                            'support_status': 'SUPPORTED', 'reason': 'Numerical fields rendered from the named teaching output only; interpretation not reviewed.'})
         sections.extend(['## ' + title, paragraph])
+        if key in ('zh', 'en'):
+            sections.append(case[key + '_limit'])
     (folder / draft).write_text('\n\n'.join(sections) + '\n', encoding='utf-8', newline='\n')
     save(registry, {'schema_version': '1.0', 'sources': [{'id': 'E001', **ref(source)}], 'claims': claims})
     manifest = {'schema_version': '1.0', 'manuscript': ref(draft), 'registry': ref(registry)}
@@ -289,7 +297,7 @@ def build(folder: Path, label: str, timestamp: str, audit, exporter):
             + "\n## 请改：单独授权后的示范\n\n" + case['discussion']
             + "\n\n回复示范：" + case['response'] + "\n\n复核位置：[教学稿](../manuscript/teaching-draft.md) 的 Discussion。"
             "状态：有建议稿，未获作者确认，未关闭。请对照来源和上下文独立复查。\n\n"
-            "[三处数字绑定](teaching-registry.json)只核对本教学输出。其余文字、伦理、披露及临床适用性未审。\n\n"
+            "[三处数字绑定](teaching-registry.json)只核对本教学输出。摘要结论、讨论及临床适用性未审，请独立核对后再使用；伦理与披露另查。\n\n"
             "## 迁移练习\n\n" + case['exercise'] + '\n')
     (folder / 'qc/mentor-review.md').write_text(note, encoding='utf-8', newline='\n')
     export = 'qc/teaching-export.json'

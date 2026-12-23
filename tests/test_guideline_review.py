@@ -149,6 +149,16 @@ class GuidelineReviewTests(unittest.TestCase):
             self.assertEqual(invalid['contract_status'], 'invalid')
             self.assertEqual(invalid['located_items'], 0)
 
+    def test_hidden_examples_and_partial_numbers_are_not_evidence(self):
+        draft = '<!--\n## Results\nTable 9. Events\n-->\n~~~text\n## Results\nTable 9. Events\n~~~\n113 events\n\n实际 13 例。'
+        for location in ('section:Results', 'quote:13 events', 'table:9', 'quote:13 例。'):
+            with self.subTest(location=location):
+                result = guide.locate(draft, location)
+                if location == 'quote:13 例。':
+                    self.assertEqual(result['line'], 11)
+                else:
+                    self.assertEqual(result['status'], 'not_found')
+
     def test_undeclared_scope_and_same_line_duplicates(self):
         self.ms.write_text('结果\n\n重复 重复\n\n表 1：基线\n表 1：随访\n', encoding='utf-8')
         doc = guide.init_skeleton('STROBE', self.ms)

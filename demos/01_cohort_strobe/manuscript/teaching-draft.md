@@ -4,11 +4,15 @@
 
 ## 摘要
 
-目的：比较模拟观察性队列的无事件生存。方法：按基线暴露分组，采用 Kaplan–Meier 法估计。结果：暴露组和未暴露组的 36 个月无事件生存率分别为 88.7% 和 68.2%。结论：未调整的组间关联不能证明暴露有保护作用。 [claim:C001] [evidence:E001]
+目的：比较模拟观察性队列的无事件生存。方法：按基线暴露分组，采用 Kaplan–Meier 法估计。结果：暴露组和未暴露组的 36 个月无事件生存率分别为 88.7% 和 68.2%。 [claim:C001] [evidence:E001]
+
+结论：未调整的组间关联不能证明暴露有保护作用。
 
 ## Abstract
 
-We compared event-free survival by baseline exposure in a synthetic cohort. At 36 months Kaplan–Meier estimates were 88.7% for exposed and 68.2% for unexposed participants. This unadjusted comparison cannot establish prevention. [claim:C002] [evidence:E001]
+We compared event-free survival by baseline exposure in a synthetic cohort. At 36 months Kaplan–Meier estimates were 88.7% for exposed and 68.2% for unexposed participants. [claim:C002] [evidence:E001]
+
+This unadjusted comparison cannot establish prevention.
 
 ## Introduction
 

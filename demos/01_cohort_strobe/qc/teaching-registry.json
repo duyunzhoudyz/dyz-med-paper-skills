@@ -10,7 +10,7 @@
   "claims": [
     {
       "id": "C001",
-      "text_sha256": "3f8b6096b8ee7e778d99199f48946b7b60f7ed625c3ad184e1c9d13705ee4012",
+      "text_sha256": "0294c4026e0321d0a16989c596e7568bf08c173fb4e67eef759b4f5f48eda59d",
       "evidence_ids": [
         "E001"
       ],
@@ -22,7 +22,7 @@
     },
     {
       "id": "C002",
-      "text_sha256": "78e4a14727cfbe854e1472ec427f35321a170355e592b48464f42588119081fe",
+      "text_sha256": "cbd97a07c5917efff5965fd6bc0dc45f71f542130a07c25ecaba02967ddebf55",
       "evidence_ids": [
         "E001"
       ],

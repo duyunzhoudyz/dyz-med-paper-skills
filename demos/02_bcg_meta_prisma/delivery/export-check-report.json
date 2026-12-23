@@ -5,17 +5,17 @@
   "inputs": [
     {
       "path": "qc/teaching-export.json",
-      "sha256": "69adb1fc76883d48ba26f1edfea931ada09223696d5b5cfce7ffab0b507ac2c0"
+      "sha256": "2aa76795bacceee5b2018d023ea7d6b5526da6677d22328d6858413e823ac53d"
     },
     {
       "path": "manuscript/teaching-draft.md",
-      "sha256": "4f51e4525a7a78356325e84802768f005b0216ced436d012ba5bc73b5eaff4f8"
+      "sha256": "7da375c8b8668193946569f1e8387754da565c8522c9ce7f8990f8e71aaee6f3"
     }
   ],
   "output": {
     "path": "teaching-review.docx",
-    "sha256": "04eb3e16ae4acd8bb4f577aced6a57ecac0b6485e858bd1648b60e0fd65f0345",
-    "bytes": 3031
+    "sha256": "1eddcd977c4f5df05535b3c60d1d1c606b46366e5f2405c2daa0c9a40a843939",
+    "bytes": 3036
   },
   "warnings": [
     "INTERNAL_BINDING_MARKERS_OMITTED_FROM_REVIEW_COPY_NOT_VALIDATED_BY_EXPORTER"

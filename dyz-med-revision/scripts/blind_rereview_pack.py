@@ -16,9 +16,11 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 import stat
 import sys
 
+quotes = run_path(str(Path(__file__).with_name('quote_locator.py')))
 VALID_BLIND = {"resolved_in_text", "partially_addressed", "not_found_in_text", "not_applicable_disagree"}
 
 
@@ -54,7 +56,7 @@ def located(locator, text):
     if not isinstance(locator, str) or not locator.startswith('quote:') or not text:
         return False
     quote = locator[6:].strip()
-    return bool(quote) and quote in text and text.find(quote) == text.rfind(quote)
+    return quotes['position'](text, quote) >= 0
 
 
 def build_blind_packet(comments_path: Path, manuscript_path: Path, out_dir: Path, force: bool = False) -> dict:
@@ -142,7 +144,7 @@ def reconcile_verdicts(verdicts_doc: dict, responses_doc: dict, manuscript_path:
         raw = m_p.read_bytes()
         if sha_bytes(raw) == verdicts_doc.get("manuscript_sha256"):
             freshness = "current"
-            manuscript = raw.decode('utf-8-sig')
+            manuscript = quotes['visible_text'](raw.decode('utf-8-sig'))
         else:
             freshness = "stale"
             conflicts.append({"id": "*", "code": "MANUSCRIPT_STALE", "detail": "修改稿哈希已变更，盲审记录已过期"})
@@ -174,7 +176,9 @@ def reconcile_verdicts(verdicts_doc: dict, responses_doc: dict, manuscript_path:
             locator = v.get('blind_check_locator')
             if not located(locator, manuscript):
                 conflicts.append({'id': cid, 'code': 'RESOLVED_WITHOUT_LOCATOR', 'detail': '须在当前正文唯一匹配 quote:短引文'})
-            elif changed and resp['change_locator'].strip() != locator.strip():
+            elif not changed:
+                conflicts.append({'id': cid, 'code': 'CHANGE_NOT_LOCATED', 'detail': '回复表中的修改定位缺失或不能在正文唯一定位'})
+            elif resp['change_locator'][6:].strip() != locator[6:].strip():
                 conflicts.append({'id': cid, 'code': 'LOCATOR_MISMATCH', 'detail': '回复和盲检定位不同，需人工复核'})
             else:
                 resolved += 1

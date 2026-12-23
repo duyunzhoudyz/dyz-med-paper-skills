@@ -4,11 +4,15 @@
 
 ## 摘要
 
-目的：用已发表的 BCG 汇总数据演示合并效应与异质性。方法：随机效应再分析。结果：13 项试验合并风险比为 0.49（95% CI 0.345 至 0.695），I² 为 92.1%。结论：平均估计不能直接用于每个地区。 [claim:C001] [evidence:E001]
+目的：用已发表的 BCG 汇总数据演示合并效应与异质性。方法：随机效应再分析。结果：13 项试验合并风险比为 0.49（95% CI 0.345 至 0.695），I² 为 92.1%。 [claim:C001] [evidence:E001]
+
+结论：平均估计不能直接用于每个地区。
 
 ## Abstract
 
-We reanalysed aggregate data from 13 BCG trials. The random-effects risk ratio for tuberculosis was 0.49 (95% CI 0.345 to 0.695); I² was 92.1%. The average estimate need not apply in each setting. [claim:C002] [evidence:E001]
+We reanalysed aggregate data from 13 BCG trials. The random-effects risk ratio for tuberculosis was 0.49 (95% CI 0.345 to 0.695); I² was 92.1%. [claim:C002] [evidence:E001]
+
+The average estimate need not apply in each setting.
 
 ## Introduction
 

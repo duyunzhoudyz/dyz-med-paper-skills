@@ -23,7 +23,7 @@
       "id": "manuscript",
       "version": "v1",
       "path": "manuscript/teaching-draft.md",
-      "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+      "sha256": "476b1dc6f8b5759232078988d8b4c0ec36871f4b76a24b52e3f5344b8f0b91dd"
     }
   ],
   "checks": [
@@ -52,7 +52,7 @@
         {
           "artifact_id": "manuscript",
           "version": "v1",
-          "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+          "sha256": "476b1dc6f8b5759232078988d8b4c0ec36871f4b76a24b52e3f5344b8f0b91dd"
         }
       ],
       "execution_status": "completed",
@@ -63,7 +63,7 @@
       },
       "report": {
         "path": "qc/result-check.json",
-        "sha256": "82cbe06667a92fffb1219b0a6efd5c3bde8e35400bff8eb0edddc82685930370"
+        "sha256": "e6738626702548efe9e268cf52b3eb1c4cee92abf101d5fb659b4a35e0ba1906"
       },
       "checked_at": "2026-11-22T00:00:00+00:00"
     }

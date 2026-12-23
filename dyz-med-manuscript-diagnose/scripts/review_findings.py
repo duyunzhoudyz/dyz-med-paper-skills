@@ -6,7 +6,10 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from runpy import run_path
 
+locator = run_path(str(Path(__file__).with_name('quote_locator.py')))
+STATES = ('open', 'in_progress', 'awaiting_verification', 'verified_closed')
 LEVELS = ('critical', 'major', 'minor', 'suggestion')
 FIELDS = ('id', 'quote', 'location', 'source_locator', 'impact', 'action', 'owner_role', 'recheck')
 
@@ -50,10 +53,11 @@ def bound(root, ref, kind, flags):
 def locate(body, quote, kind, flags):
     if body is None:
         return None
-    index = body.find(quote)
-    if index < 0:
+    body = locator['visible_text'](body)
+    index = locator['position'](body, quote)
+    if index == -1:
         flags.append(kind + '_MISSING')
-    elif index != body.rfind(quote):
+    elif index == -2:
         flags.append(kind + '_AMBIGUOUS')
     else:
         return body.count('\n', 0, index) + 1
@@ -90,7 +94,7 @@ def summarize(root, document):
         source = bound(root, row.get('source'), 'SOURCE', flags)
         evidence_line = locate(source, row['source_locator'], 'SOURCE_LOCATOR', flags)
         requested = row.get('status', 'open')
-        if requested not in ('open', 'in_progress', 'awaiting_verification', 'verified_closed'):
+        if requested not in STATES:
             raise ValueError('Unknown finding status')
         if requested == 'verified_closed':
             raw = bound(root, row.get('evidence'), 'EVIDENCE', flags)
@@ -105,8 +109,9 @@ def summarize(root, document):
         item['severity'] = min(item['severity'], row['severity'], key=LEVELS.index)
         item['occurrences'].append({**row, 'line': line, 'source_line': evidence_line})
         item['flags'].extend(flag for flag in flags if flag not in item['flags'])
-        if requested != 'verified_closed' or flags:
-            item['status'] = 'awaiting_verification' if flags else requested
+        if flags and requested == 'verified_closed':
+            requested = 'awaiting_verification'
+        item['status'] = min(item['status'], requested, key=STATES.index)
     all_items = sorted(problems.values(), key=lambda item: LEVELS.index(item['severity']))
     pending = [item for item in all_items if item['status'] != 'verified_closed']
     return {'manuscript': version, 'limitations': limits, 'not_run': skipped, 'priority': pending[:3],

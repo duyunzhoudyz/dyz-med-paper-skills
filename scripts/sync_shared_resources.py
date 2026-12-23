@@ -8,7 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 PAIRS = [
     ('dyz-med-translate/scripts/compare_protected.py', 'dyz-med-deai/scripts/compare_protected.py'),
     ('dyz-med-translate/references/protected-content-cli.md', 'dyz-med-deai/references/protected-content-cli.md'),
-] + [('dyz-med-writing-plan/references/writing-craft.md', f'dyz-med-{name}/references/writing-craft.md')
+] + [('dyz-med-evidence-audit/scripts/quote_locator.py', f'dyz-med-{name}/scripts/quote_locator.py')
+     for name in ('guideline', 'revision', 'manuscript-diagnose')] + [
+    ('dyz-med-writing-plan/references/writing-craft.md', f'dyz-med-{name}/references/writing-craft.md')
      for name in ('introduction', 'discussion', 'abstract', 'deai', 'translate')] + [
     ('dyz-med-deai/references/clinical-style-card.md', f'dyz-med-{name}/references/clinical-style-card.md')
     for name in ('writing-plan', 'introduction', 'discussion', 'abstract')

@@ -4,11 +4,15 @@
 
 ## 摘要
 
-目的：评价模拟评分的判别能力。方法：以模拟二分类标签为参照。结果：300 例中，阈值为 0.50 时，敏感度为 85.5%，特异度为 75.3%，AUC 为 0.873。结论：模拟数据不能确定临床决策阈值。 [claim:C001] [evidence:E001]
+目的：评价模拟评分的判别能力。方法：以模拟二分类标签为参照。结果：300 例中，阈值为 0.50 时，敏感度为 85.5%，特异度为 75.3%，AUC 为 0.873。 [claim:C001] [evidence:E001]
+
+结论：模拟数据不能确定临床决策阈值。
 
 ## Abstract
 
-We compared an index score with binary reference labels in 300 synthetic cases. At a cutoff of 0.50, sensitivity was 85.5% and specificity was 75.3%. The AUC was 0.873. Clinical utility remains unknown. [claim:C002] [evidence:E001]
+We compared an index score with binary reference labels in 300 synthetic cases. At a cutoff of 0.50, sensitivity was 85.5% and specificity was 75.3%. The AUC was 0.873. [claim:C002] [evidence:E001]
+
+Clinical utility remains unknown.
 
 ## Introduction
 

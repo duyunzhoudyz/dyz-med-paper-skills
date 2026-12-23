@@ -106,7 +106,7 @@ description: >-
 
 需要核对实际 Markdown 与论断矩阵时，按[正文绑定接口](references/manuscript-cli.md)运行随包 audit_manuscript.py。
 它检查文本变动、遗漏与孤儿引用，不代替六类支持关系判断；无需为普通对话审计强制建立项目。
-引用外部文献时，可在来源中声明 `citation`，并按论断填写 `citation_checks`。分别记录题录身份、撤稿提示、实际阅读范围、声称核实的范围、短引文和人工裁定时的整稿哈希。脚本只在已绑定的本地文本中定位唯一短引文，不替人确认阅读、撤稿状态或医学充分性。
+引用外部文献时，可在来源中声明 `citation`，并按论断填写 `citation_checks`。分别记录题录身份、撤稿提示、实际阅读范围、声称核实的范围、短引文和人工裁定时的题录 ID、来源哈希和整稿哈希。脚本只在已绑定的本地文本中定位唯一短引文，不替人确认阅读、撤稿状态或医学充分性。
 
 For cited literature, use the optional `citation` and `citation_checks` fields in the [offline audit guide](references/manuscript-cli.md). A unique quote locates text only. Keep the author's support decision separate and reassess it after a draft change.
 

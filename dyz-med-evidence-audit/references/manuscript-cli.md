@@ -93,7 +93,8 @@ Results: The study included 120 participants.
     "support_status": "SUPPORTED", "reason": "Synthetic count only.",
     "citation_checks": {
       "E001": {
-        "verification_scope": "abstract_only",
+        "verification_scope": "abstract_only", "reference_id": "R001",
+        "source_sha256": "2b2b2d94ee81bd5b30ebf24de33b997d517c898c26fa8768160cbc17e0169ad0",
         "quote": "The study included 120 participants.",
         "manuscript_sha256": "bfb5f5b86f987db5a5551a510d54339a50840f67cb001e78de3b1bad8e4d28c6"
       }
@@ -116,6 +117,7 @@ python "<skill>/scripts/audit_manuscript.py" --root . --manifest audit-input.jso
 | `reference_id`, `identity_status` | 题录 ID 和核验结论。`matched` 只表示题录匹配，`mismatch` 报错，`unverified` 待核。Record ID and metadata status only. A match never establishes support. |
 | `retraction_status` | 沿用题录报告的 `retracted`、`expression_of_concern`、`erratum_noted`、`is_update_notice_itself`、`no_notice_in_record`。撤稿报 `CITATION_RETRACTED`，其他更新信号报 `CITATION_NOTICE_REVIEW`。没有查到记录不能填未见提示。A retraction is flagged separately from an update notice. No notice in the inspected record does not rule out retraction. |
 | `access_scope`, `verification_scope` | 前者是实际读到的范围，后者是本句声称核实的层级。`abstract_only` 可核摘要，`full_text_read` 可用于全文或摘要。只有 `metadata_only` 或 `unavailable` 时提示 `CITATION_CONTENT_NOT_READ`。The claimed scope cannot exceed the declared reading scope. An abstract presented as a full-text check triggers `CITATION_SCOPE_OVERSTATED`. |
+| `reference_id`, `source_sha256` | 复核时的文献编号和来源原始字节指纹，必须与引用的来源同时匹配。未留存时待核，换文献或更新内容后须重新裁定。Pin the reviewed record ID and source bytes separately from the current registry. |
 | `quote`, `source_locators` | 在哈希匹配的本地 UTF-8 纯文本中逐字查找 1 至 240 个字符的非空短引文，保留人工页码或章节定位。不解析 PDF 或 Word 排版。Use an exact, nonblank quote in the bound UTF-8 text. Zero or multiple matches trigger `CITATION_QUOTE_NOT_FOUND` or `CITATION_QUOTE_AMBIGUOUS`. A unique match does not validate the page or section. |
 | `manuscript_sha256` | 人工裁定时整份稿件原始字节的小写 SHA-256，与段落 `text_sha256` 分开。重新绑定 manifest 后整稿有变仍报 `CITATION_MANUSCRIPT_CHANGED`。The hash pins the entire reviewed draft, even when the marked sentence has not changed. |
 

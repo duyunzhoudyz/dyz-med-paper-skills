@@ -7,11 +7,11 @@
   "inputs": [
     {
       "path": "manuscript/teaching-draft.md",
-      "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+      "sha256": "476b1dc6f8b5759232078988d8b4c0ec36871f4b76a24b52e3f5344b8f0b91dd"
     },
     {
       "path": "qc/teaching-registry.json",
-      "sha256": "3ee5345efe0621797172376ad061bae6b66a5a65e851f60a4fdf8fc7381d6831"
+      "sha256": "7ea804592bb1be508578812adb83ecc335101acc02002bfe20c03b36933ec059"
     },
     {
       "path": "results/km-results.json",
@@ -23,16 +23,16 @@
     {
       "claim_id": "C001",
       "line": 7,
-      "text_sha256": "3f8b6096b8ee7e778d99199f48946b7b60f7ed625c3ad184e1c9d13705ee4012"
+      "text_sha256": "0294c4026e0321d0a16989c596e7568bf08c173fb4e67eef759b4f5f48eda59d"
     },
     {
       "claim_id": "C002",
-      "line": 11,
-      "text_sha256": "78e4a14727cfbe854e1472ec427f35321a170355e592b48464f42588119081fe"
+      "line": 13,
+      "text_sha256": "cbd97a07c5917efff5965fd6bc0dc45f71f542130a07c25ecaba02967ddebf55"
     },
     {
       "claim_id": "C003",
-      "line": 23,
+      "line": 27,
       "text_sha256": "e381ad5c32d7acd6ff5666d099c0160f93a3475648da5624f9b11aa0a8b4cb86"
     }
   ],

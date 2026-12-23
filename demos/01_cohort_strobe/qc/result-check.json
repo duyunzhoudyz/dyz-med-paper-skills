@@ -246,8 +246,8 @@
     {
       "artifact_id": "manuscript",
       "version": "v1",
-      "sha256": "c8a0fe171640bfb2eee9a58495f5ea433eee2d841215dc35fb8b2c85198d09a4"
+      "sha256": "476b1dc6f8b5759232078988d8b4c0ec36871f4b76a24b52e3f5344b8f0b91dd"
     }
   ],
-  "manifest_sha256": "f0b0fcc91867f543383ed0e88959eaf520b28d09046e9a24a1d9a2c5e743d204"
+  "manifest_sha256": "87712d4c4040032a433dd7d2ec47c457fe0fa36657abf4b4ec2d7a843d9568d0"
 }

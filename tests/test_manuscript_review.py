@@ -117,6 +117,42 @@ class ReviewTests(unittest.TestCase):
                 self.assertEqual(report['status'], 'conflicts_found')
         self.assertEqual(revision.reconcile_verdicts(self.verdict, self.responses)['blind_resolved_count'], 0)
 
+    def test_only_visible_numeric_evidence_can_close(self):
+        review = load('manuscript-diagnose', 'review_findings')
+        self.item['quote'] = self.loc = '13 events'
+        for content in ('113 events', '0.13 events', '-13 events', '<!-- 13 events -->', '~~~text\n13 events\n~~~'):
+            with self.subTest(content=content):
+                self.ms.write_text(content, encoding='utf-8')
+                self.doc['manuscript'] = self.ref(self.ms)
+                self.close()
+                self.assertEqual(review.summarize(self.root, self.doc)['verified_closed'], 0)
+                self.verdict['manuscript_sha256'] = self.ref(self.ms)['sha256']
+                self.verdict['verdicts'][0]['blind_check_locator'] = 'quote:13 events'
+                self.responses['responses'][0]['change_locator'] = 'quote:13 events'
+                self.assertEqual(revision.reconcile_verdicts(self.verdict, self.responses, self.ms)['blind_resolved_count'], 0)
+        self.ms.write_text('13 events', encoding='utf-8')
+        self.doc['manuscript'] = self.ref(self.ms)
+        for content in ('Exposed events: 130', 'Exposed events: 13.7'):
+            self.table.write_text(content, encoding='utf-8')
+            self.item['source'] = self.ref(self.table)
+            self.close()
+            self.assertEqual(review.summarize(self.root, self.doc)['verified_closed'], 0)
+
+    def test_nonmatching_or_absent_response_locator_is_not_resolved(self):
+        for loc in (None, 'quote:37 events', 'quote:摘要：事件为 13 例。'):
+            with self.subTest(locator=loc):
+                self.responses['responses'][0].update(status='awaiting_verification', change_locator=loc)
+                result = revision.reconcile_verdicts(self.verdict, self.responses, self.ms)
+                self.assertEqual(result['status'], 'conflicts_found')
+                self.assertEqual(result['blind_resolved_count'], 0)
+
+    def test_pending_status_not_dependent_on_input_order(self):
+        review = load('manuscript-diagnose', 'review_findings')
+        self.doc['findings'].append(dict(self.item, quote='事件为 13 例', location='摘要', status='awaiting_verification'))
+        for rows in (self.doc['findings'], self.doc['findings'][::-1]):
+            result = review.summarize(self.root, {**self.doc, 'findings': rows})
+            self.assertEqual(result['priority'][0]['status'], 'open')
+
     def test_missing_duplicate_or_only_replied_cannot_be_closed(self):
         for key, rows in [('responses', self.responses), ('verdicts', self.verdict)]:
             with self.subTest(key=key):

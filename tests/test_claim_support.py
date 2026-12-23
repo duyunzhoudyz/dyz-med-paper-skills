@@ -37,7 +37,8 @@ def registry():
         'claims': [{'id': 'C001', 'text_sha256': digest(CLAIM.encode()), 'evidence_ids': ['E001'],
                     'source_locators': {'E001': 'Abstract, Results'},
                     'support_status': 'SUPPORTED', 'reason': 'Synthetic count only.',
-                    'citation_checks': {'E001': {'verification_scope': 'abstract_only',
+                    'citation_checks': {'E001': {'verification_scope': 'abstract_only', 'reference_id': 'R001',
+                                                 'source_sha256': digest(SOURCE),
                                                  'quote': QUOTE, 'manuscript_sha256': digest(DRAFT)}}}],
     }
 
@@ -146,6 +147,35 @@ class ClaimSupport(unittest.TestCase):
                 self.assertEqual(result['citation_checks'][0]['human_support_status'], 'SUPPORTED')
                 self.assertEqual(result['scientific_acceptance'], 'not_assessed')
 
+    def test_refreshing_registry_does_not_transfer_citation_decisions(self):
+        for field in ('reference_id', 'source_sha256'):
+            with self.subTest(field=field):
+                info = registry()
+                row = info['sources'][0]
+                content = SOURCE
+                if field == 'reference_id':
+                    row['citation']['reference_id'] = 'R999'
+                else:
+                    content += b'\nResults corrected.'
+                    row['sha256'] = digest(content)
+                report = run_audit(info, source=content)
+                self.assertIn('CITATION_SOURCE_CHANGED', {r['code'] for r in report['issues']})
+                self.assertEqual(report['status'], 'discrepant')
+                self.assertIsNone(report['citation_checks'][0]['quote_line'])
+                info['claims'][0]['citation_checks']['E001'].update(reference_id=row['citation']['reference_id'],
+                                                                    source_sha256=digest(content))
+                self.assertEqual(run_audit(info, source=content)['status'], 'consistent')
+                del info['claims'][0]['citation_checks']['E001'][field]
+                self.assertEqual(run_audit(info, source=content)['status'], 'needs_review')
+
+    def test_citation_uses_visible_standalone_number(self):
+        for content in (b'1120 participants.', b'<!-- 120 participants. -->', b'```\n120 participants.\n```'):
+            with self.subTest(content=content):
+                info = registry()
+                info['sources'][0]['sha256'] = digest(content)
+                info['claims'][0]['citation_checks']['E001'].update(source_sha256=digest(content), quote='120 participants.')
+                self.assertIn('CITATION_QUOTE_NOT_FOUND', {x['code'] for x in run_audit(info, source=content)['issues']})
+
     def test_rebinding_manifest_cannot_refresh_review_of_earlier_draft(self):
         draft = b'# Results\n\n' + DRAFT
         result = run_audit(registry(), draft=draft)
@@ -168,6 +198,7 @@ class ClaimSupport(unittest.TestCase):
                 records['claims'][0]['citation_checks']['E001']['quote'] = quote
                 if source is not None:
                     records['sources'][0]['sha256'] = digest(source)
+                    records['claims'][0]['citation_checks']['E001']['source_sha256'] = digest(source)
                 result = run_audit(records, source=source)
                 self.assertIn(code, [i['code'] for i in result['issues']])
                 self.assertEqual(len(result.get('citation_checks', [])), 1)

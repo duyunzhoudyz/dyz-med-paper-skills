@@ -23,6 +23,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from runpy import run_path
 import re
 import stat
 import sys
@@ -150,6 +151,8 @@ def init_skeleton(guideline_id: str, manuscript_path: Path, data_path: Path = DE
     return doc
 
 
+quotes = run_path(str(Path(__file__).with_name('quote_locator.py')))
+
 # Only labelled headings and captions are anchors; incidental mentions of tables do not count.
 HEADINGS = {"abstract", "introduction", "background", "methods", "materials and methods", "results",
             "discussion", "conclusion", "conclusions", "references", "摘要", "引言", "背景", "方法",
@@ -166,11 +169,12 @@ def locate(text: str, evidence: str) -> dict:
     if not sep or not value or kind not in {"section", "paragraph", "table", "quote"}:
         return {"status": "unsupported"}
     lines = []
+    text = quotes['visible_text'](text)
     if kind == "quote":
-        start = text.find(value)
+        start = quotes['position'](text, value)
+        if start == -2:
+            return {"status": "ambiguous"}
         if start >= 0:
-            if text.find(value, start + 1) >= 0:
-                return {"status": "ambiguous"}
             lines.append(text.count("\n", 0, start) + 1)
     else:
         paragraph, in_body = 0, False
