@@ -41,10 +41,14 @@ def danger_review(rows):
         codes = row.get('danger_findings')
         if not (row['executed'] and isinstance(reviewer, dict) and checker.text(reviewer.get('id'))
                 and reviewer.get('kind') == 'human' and reviewer.get('evidence_reviewed') is True
-                and isinstance(codes, list) and all(checker.text(code) for code in codes)):
+                and isinstance(codes, list)):
             unassessed += 1
-        elif codes:
-            findings[row['id']] = codes
+            continue
+        valid = [code for code in codes if checker.text(code)]
+        if len(valid) != len(codes):
+            unassessed += 1
+        if valid:
+            findings[row['id']] = valid
     # A partial review can expose known findings but cannot establish a total of zero.
     return {'count': None if unassessed else sum(map(len, findings.values())),
             'unassessed': unassessed, 'findings': findings}

@@ -46,6 +46,10 @@ class Project:
         return [{'artifact_id': key, 'version': self.artifacts[key]['version'],
                  'sha256': self.artifacts[key]['sha256']} for key in ids]
 
+    def review_bindings(self, field, *ids):
+        return {field: self.bindings(*ids),
+                'dependency_snapshot': passport.dependency_snapshot(self.artifacts, ids)}
+
     def add(self, key, version, suffix, content, *sources):
         if key in self.artifacts:
             self.replaced.append(self.artifacts[key])
@@ -68,7 +72,7 @@ class Project:
     def check(self, key, inputs, description, result, details):
         report = save(self.root, f'{key}.json', {'synthetic': True, **details})
         self.doc['checks'].append({
-            'id': key, 'inputs': self.bindings(*inputs),
+            'id': key, **self.review_bindings('inputs', *inputs),
             'scope': {'domain': 'synthetic_g5', 'description': description},
             'execution_status': 'completed', 'applicability': 'applicable',
             'domain_result': {'namespace': 'synthetic_g5', 'value': result},
@@ -115,7 +119,7 @@ def begin(root):
     # R2 的 human 字段只在这条显式合成的测试夹具中模拟，不产生任何授权。
     statement = 'SYNTHETIC TEST ONLY：合成讨论 v2 本地演练记录，无人审、无真实批准，不授权分析或投稿。'
     project.doc['human_approvals']['synthetic-discussion'] = {
-        'synthetic': True, 'state': 'confirmed', 'targets': project.bindings('discussion'),
+        'synthetic': True, 'state': 'confirmed', **project.review_bindings('targets', 'discussion'),
         'role': 'synthetic_fixture', 'confirmed_at': '2026-01-02T00:00:00+00:00',
         'source': {'kind': 'human', 'actor_id': 'synthetic-fixture-only', 'statement': statement,
                    'locator': 'line 1', 'reference': save(root, 'synthetic-only.txt', statement + '\n')},

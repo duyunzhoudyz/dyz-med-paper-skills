@@ -83,6 +83,24 @@ def load_document(path):
         raise ValueError(str(exc)) from exc
 
 
+def dependency_snapshot(artifacts, ids):
+    """Copy declared source bindings reachable from the reviewed artifact IDs."""
+    snapshot = {}
+    pending = list(ids)
+    while pending:
+        identifier = pending.pop()
+        inputs = artifacts[identifier].get("depends_on")
+        if not inputs or identifier in snapshot:
+            continue
+        # Keep each edge, so rewiring a shared source cannot preserve the snapshot.
+        snapshot[identifier] = {
+            item["artifact_id"]: {"version": item["version"], "sha256": item["sha256"]}
+            for item in inputs
+        }
+        pending.extend(snapshot[identifier])
+    return snapshot
+
+
 class Validator:
     def __init__(self, root):
         self.root = root.resolve()
@@ -195,6 +213,23 @@ class Validator:
                 states.append("current")
         return freshness(states)
 
+    def review_bindings(self, record, field, loc):
+        state = self.bindings(record.get(field), loc + "." + field)
+        if state != "current":
+            return state
+        # Only traverse validated, acyclic inputs. Never infer a past review from today's graph.
+        ids = (item["artifact_id"] for item in record[field])
+        current = dependency_snapshot(self.artifacts, ids)
+        location = loc + ".dependency_snapshot"
+        if current and "dependency_snapshot" not in record:
+            self.legacy(location)
+            return "unverified"
+        if record.get("dependency_snapshot", {}) != current:
+            self.issue("STALE_BINDING", location, "Source dependencies differ from the review snapshot",
+                       warning=True)
+            return "stale"
+        return "current"
+
     def artifact(self, record, loc):
         actual = self.file_hash(record.get("path"), loc + ".path")
         bound = text(record.get("version")) and digest(record.get("sha256"))
@@ -213,6 +248,7 @@ class Validator:
         self.artifacts[record["id"]] = {
             "actual": actual, "version": record.get("version"),
             "sha256": record.get("sha256"), "freshness": state,
+            "depends_on": record.get("depends_on"),
         }
 
     def dependencies(self, records):
@@ -268,7 +304,7 @@ class Validator:
             if (not isinstance(scope, dict) or not text(scope.get("domain"))
                     or not text(scope.get("description"))):
                 self.issue("INVALID_SCOPE", loc + ".scope", "Expected domain and description")
-            states = [self.bindings(record.get("inputs"), loc + ".inputs")]
+            states = [self.review_bindings(record, "inputs", loc)]
             if execution == "completed":
                 verdict = record.get("domain_result")
                 if (not isinstance(verdict, dict) or not text(verdict.get("namespace"))
@@ -312,7 +348,7 @@ class Validator:
                 self.issue("UNKNOWN_STATE", loc + ".state", "Unknown approval state")
                 states.append("unverified")
             if decision in ("confirmed", "declined"):
-                states.append(self.bindings(record.get("targets"), loc + ".targets"))
+                states.append(self.review_bindings(record, "targets", loc))
                 if not text(record.get("role")):
                     self.issue("MISSING_PROVENANCE", loc + ".role", "Human role required")
                 if not timestamp(record.get("confirmed_at"), require_time=True):
@@ -329,7 +365,7 @@ class Validator:
             else:
                 states.append("unverified")
                 if record.get("targets"):
-                    states.append(self.bindings(record["targets"], loc + ".targets"))
+                    states.append(self.review_bindings(record, "targets", loc))
             if len(self.report["errors"]) != before:
                 states.append("unverified")
             state = freshness(states)

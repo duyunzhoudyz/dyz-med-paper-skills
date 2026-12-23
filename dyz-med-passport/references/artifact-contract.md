@@ -6,7 +6,7 @@
 
 - `artifacts` 是当前工件列表。每项 `id` 为项目内稳定标识（例如 `analysis-results`、`screening-records`），不能根据文件名猜身份；同一工件更新时保留 ID。`path` 可保留用户既有的 `structured_results.yaml` 或其他文件名。
 - 每项绑定 `version`（非空字符串，如 `v2`）与 `sha256`（原始文件字节的小写64位SHA256）。文件路径、版本、哈希均明确；不能以mtime、文件存在或版本标签代替字节核对。
-- 派生工件可用 `artifacts[].depends_on` 逐项绑定直接来源。格式同下文 `checks[].inputs`，省略或空数组表示未声明依赖。先核对全体工件，再按依赖关系核验，不要求上游排在前面。比如结果段绑定表、讨论绑定结果段。换表后即使这两段字节没变，两段及其依赖检查和批准也会 `stale`。来源缺失、引用未知或构成循环时报告错误，相关绑定不能算 `current`；无关项仍独立判断。不能单改依赖字段让旧稿变成新稿。
+- 派生工件可用 `artifacts[].depends_on` 逐项绑定直接来源。每项为 `{artifact_id, version, sha256}`，省略或空数组表示未声明依赖。先核对全体工件，再按依赖关系核验，不要求上游排在前面。比如结果段绑定表、讨论绑定结果段。换表后即使这两段字节没变，两段及其依赖检查和批准也会 `stale`。来源缺失、引用未知或构成循环时报告错误，相关绑定不能算 `current`；无关项仍独立判断。工件的 `current` 只说明当前声明的绑定可核对，不能证明正文已按新表修改。
 - 当前列表中的ID唯一；检查运行使用新的唯一 `checks[].id`，不能覆盖旧检查。旧工件快照、已替代批准及变更原因追加到 `history`，未知扩展字段原样保留。检查器不修改、迁移或删除记录。
 - 所有文件引用相对于 `--root`；未给 `--root` 时以 passport 所在目录为根，**不是**当前工作目录，也不自动推断 `paper/` 的父目录。CLI 的 passport 参数和 `--root` 参数本身相对于调用目录解析。
 - 文件引用使用非空正斜杠相对路径；拒绝绝对路径、盘符、反斜杠、空段、`.`、`..`、URL及经符号链接逃出根目录的路径。外部文件应由用户选择合适根目录或显式整理到获准项目范围，不能偷偷复制。定位片段单独写 `locator`，不要拼进 `path`。验证器只读本地引用，不联网、不执行文件。
@@ -47,6 +47,7 @@ checks:
 示例中的 `reported-values` 也须在 artifacts 注册；以上片段展示形状，不是可直接通过的实测记录。
 
 - `inputs` 是非空、无重复 `artifact_id` 的完整相关输入集合，每项精确绑定 `artifact_id/version/sha256`。相关稿件、数据、规则、分析计划、脚本或计数参数若会影响结论，都必须注册并纳入该次输入；校验器不能自行发现遗漏的科学依赖。
+- 若输入含派生工件，在检查时将 `dependency_snapshot` 与 `inputs` 并列保存。批准时同样在 `targets` 旁保存当时的快照。以本次全部输入或目标为起点，逐层追溯 `depends_on`，只保存可达的依赖关系。外层键为派生工件 ID，内层键为直接来源 ID，值为该次绑定的 `version` 和 `sha256`。同一工件只列一次，无来源的工件不用作外层键。快照不扩大人工批准范围，也不替代 `inputs` 或 `targets`。
 - `scope.domain/description` 均为非空字符串，说明覆盖域与具体范围。不能将局部检查当全文审查。
 - `execution_status` 仅允许 `not_run / blocked / failed / completed`。`failed` 是执行失败，不是科学结论否定；正常运行后发现差异应为 `completed` 加领域差异结论。
 - `applicability` 仅允许 `applicable / not_applicable / unknown`；后两者需非空 `applicability_reason`。不适用不是通过，也不能由未执行推定不适用。
@@ -54,12 +55,25 @@ checks:
 - completed/failed 必须有 `report:{path,sha256}` 与 `checked_at`（ISO日期或带时区时间）；not_run/blocked 可为 null，若提供仍核验。blocked/failed 需非空 `reason`。有错误的已执行报告仍应保存，不能伪装未运行。
 - `freshness` **仅为验证输出**，不接受存储的 `freshness: current` 作为证据。输入集合、版本、字节或报告不可信时不得沿用旧检查作为当前依据。
 
+例如第二轮批准只针对 `discussion`，仍须保留讨论依赖的结果段，以及结果段使用的表和设计。以下为批准记录中的字段片段：
+
+```yaml
+dependency_snapshot:
+  discussion:
+    results: {version: v1, sha256: "<当时结果段字节哈希>"}
+  results:
+    table: {version: v1, sha256: "<当时结果表字节哈希>"}
+    design: {version: v1, sha256: "<当时设计字节哈希>"}
+```
+
+可用 `dependency_snapshot(artifacts, ids)` 从已核对的工件索引（以 ID 为键）和本次输入或目标 ID 集合生成快照。仅在实际检查或批准时保存，不从现状补写旧记录。读取时先核对工件及其来源，再比对快照。依赖关系增删、改接或来源版本、哈希变化都会使旧检查和批准 `stale`，来源排列顺序不影响判断。旧记录缺少快照时，若当前声明了依赖且其他绑定可核对，则为 `unverified`，不沿用为当前依据。无依赖时可省略快照或写 `{}`。
+
 ## 3. 当前有效性、兼容与变更
 
 验证器逐条输出 `current / stale / unverified`，与执行、适用性和领域结论分列：
 
 - current：所声明范围内的绑定和现有文件可核对，且 completed 的报告完整；**不表示领域通过、同意真实或检查范围充分**。
-- stale：已声明输入与当前工件版本/字节不一致，或检查报告字节变化；保留旧领域结论但不将其用于当前版本。仅依赖该工件的检查/批准失效，无关文件变化不影响它们。
+- stale：已声明输入与当前工件版本/字节不一致，依赖快照不匹配，或检查报告字节变化；保留旧领域结论但不将其用于当前版本。仅依赖该工件的检查/批准失效，无关文件变化不影响它们。
 - unverified：旧记录无绑定、缺文件/来源/输入、未知状态、执行未完成或适用性未知等；记录保留但不能升级。
 
 无 schema_version 或 `"1.0"` 可读，整体保持 unverified。旧 artifacts 缺哈希、旧 checks 只有 status、旧 human_approvals 为字符串时均保留并提示未核实；即使搬到1.1，缺绑定的旧项也不会自动升级。未知 schema_version 或核心枚举值明确报错；额外字段不报错、不删除。`project`、`source_status` 等历史自由文本域不冒充新核心枚举。`history` 为不透明历史列表，不要求历史引用仍在当前列表；验证器只对当前工件及其检查/批准作上述判断，不认证历史。
@@ -146,9 +160,9 @@ python -B -X utf8 scripts/run_continuity_demo.py --resume .tmp/g5-paused
 python -B -X utf8 scripts/run_continuity_demo.py --progress .tmp/g5-paused
 ```
 
-`--progress` 每次从文件重算绑定，只输出 JSON，不写入。第三轮的 `table-v2.csv` 第 2 行把 A 组从 12/100 换成 10/100。旧结果、讨论、相关检查和第二轮的模拟批准显示 `stale`。`design-check` 仍为 `current`。第四轮以新表为准翻译合成摘要，不静默改旧结果。第五轮按意见 M1 修改讨论，只有一处 `quote:` 可定位，仍待独立复核。M2 已回复但未做调整分析，保持 `open`。`mentor-check` 的绑定可以是 `current`，同时结论为 `conflicts_found`。人审未执行，所有模拟批准均无授权效力。
+`--progress` 每次从文件重算绑定，只输出 JSON，不写入。第三轮的 `table-v2.csv` 第 2 行把 A 组从 12/100 换成 10/100。旧结果、讨论、相关检查和第二轮的模拟批准显示 `stale`。只把结果段的 `depends_on` 改指新表，旧讨论检查和模拟批准仍为 `stale`。`design-check` 仍为 `current`。第四轮以新表为准翻译合成摘要，不静默改旧结果。第五轮按意见 M1 修改讨论，只有一处 `quote:` 可定位，仍待独立复核。M2 已回复但未做调整分析，保持 `open`。`mentor-check` 的绑定可以是 `current`，同时结论为 `conflicts_found`。人审未执行，所有模拟批准均无授权效力。
 
-`--progress` recomputes bindings from disk and prints JSON without writing files. Round 3 changes group A from 12/100 to 10/100 in row 2 of `table-v2.csv`. The earlier Results, Discussion, related checks and simulated approval become `stale`. `design-check` stays `current`. Round 4 translates the updated synthetic abstract without silently rewriting Results. Round 5 adds one uniquely locatable `quote:` for M1, pending independent review. M2 has a reply but no adjusted analysis and stays `open`. A `current` binding on `mentor-check` can coexist with `conflicts_found`. No human review took place. Synthetic approvals confer no authority.
+`--progress` recomputes bindings from disk and prints JSON without writing files. Round 3 changes group A from 12/100 to 10/100 in row 2 of `table-v2.csv`. The earlier Results, Discussion, related checks and simulated approval become `stale`. Changing only the Results `depends_on` entry to point to the new table cannot renew the Discussion check or simulated approval. Both retain their original `dependency_snapshot`. `design-check` stays `current`. Round 4 translates the updated synthetic abstract without silently rewriting Results. Round 5 adds one uniquely locatable `quote:` for M1, pending independent review. M2 has a reply but no adjusted analysis and stays `open`. A `current` binding on `mentor-check` can coexist with `conflicts_found`. No human review took place. Synthetic approvals confer no authority.
 
 也可一次生成五份不可覆盖的快照 `passport-1.json` 至 `passport-5.json`。演示退出码 0 仅表示所请求操作已执行；1 表示读取、合同或写入受阻；2 表示参数错误。独立验证第五轮时，存在保留的过期记录，预期返回 3。请用新路径重跑，不要删除原项目。
 

@@ -35,7 +35,7 @@ class ContinuityTests(unittest.TestCase):
         self.root = Path(temp.name)
         self.project = self.root / '合成项目'
 
-    def chain(self):
+    def chain(self, sources=('summary', 'table')):
         fixture = json.loads((ROOT / 'tests/fixtures/project-state.json').read_bytes())
         raw = json.dumps(fixture['passport'])
         for name, content in fixture['files'].items():
@@ -46,13 +46,48 @@ class ContinuityTests(unittest.TestCase):
         document = json.loads(raw)
         # 先列下游再列上游，避免文件顺序掩盖传递失效。
         artifacts = document['artifacts']
-        for name in ('summary', 'table'):
+        snapshot = {}
+        for name in sources:
             data = name.encode('utf-8')
             (self.root / name).write_bytes(data)
-            digest = hashlib.sha256(data).hexdigest()
-            artifacts[-1]['depends_on'] = [{'artifact_id': name, 'version': 'v1', 'sha256': digest}]
-            artifacts.append({'id': name, 'path': name, 'version': 'v1', 'sha256': digest})
+            source = {'version': 'v1', 'sha256': hashlib.sha256(data).hexdigest()}
+            snapshot[artifacts[-1]['id']] = {name: source}
+            artifacts[-1]['depends_on'] = [{'artifact_id': name, **source}]
+            artifacts.append({'id': name, 'path': name, **source})
+        if snapshot:
+            document['checks'][0]['dependency_snapshot'] = snapshot
+            document['human_approvals']['local_review']['dependency_snapshot'] = snapshot
         return document
+
+    def test_rebinding_table_does_not_renew_direct_or_transitive_review(self):
+        for sources in (('table',), ('summary', 'table')):
+            for change in ('version', 'sha256'):
+                with self.subTest(sources=sources, change=change):
+                    doc = self.chain(sources)
+                    self.assertEqual(validator.exit_code(validator.Validator(self.root).run(doc)), 0)
+                    parent, table = doc['artifacts'][-2:]
+                    if change == 'version':
+                        table['version'] = 'v2'
+                    else:
+                        (self.root / 'table').write_bytes(b'new table')
+                        table['sha256'] = hashlib.sha256(b'new table').hexdigest()
+                    parent['depends_on'][0][change] = table[change]
+                    report = validator.Validator(self.root).run(doc)
+                    self.assertEqual(validator.exit_code(report), 3)
+                    self.assertEqual(states(report, 'checks'), {'result-check-001': 'stale'})
+                    self.assertEqual(states(report, 'approvals'), {'local_review': 'stale'})
+
+    def test_old_reviews_without_snapshots_require_recheck_only_for_derived_inputs(self):
+        for sources, expected in (((), 'current'), (('table',), 'unverified'),
+                                  (('summary', 'table'), 'unverified')):
+            with self.subTest(sources=sources):
+                doc = self.chain(sources)
+                doc['checks'][0].pop('dependency_snapshot', None)
+                doc['human_approvals']['local_review'].pop('dependency_snapshot', None)
+                report = validator.Validator(self.root).run(doc)
+                self.assertEqual(report['errors'], [])
+                self.assertEqual(states(report, 'checks'), {'result-check-001': expected})
+                self.assertEqual(states(report, 'approvals'), {'local_review': expected})
 
     def test_upstream_version_alone_expires_body_check_approval_and_closure(self):
         document = self.chain()
@@ -125,6 +160,25 @@ class ContinuityTests(unittest.TestCase):
         self.cli('--output', expected=1)
         self.cli('--resume', expected=1)
         self.assertEqual(self.snapshot(), after)
+
+    def test_round_three_dependency_edit_cannot_restore_discussion_review(self):
+        changed = self.cli('--output', '--pause')
+        before = validator.validate(self.passport(2))
+        self.assertEqual(states(before, 'checks')['discussion-check'], 'current')
+        self.assertEqual(states(before, 'approvals')['synthetic-discussion'], 'current')
+        self.assertEqual(states(changed, 'checks')['discussion-check'], 'stale')
+        self.assertEqual(states(changed, 'approvals')['synthetic-discussion'], 'stale')
+        doc = validator.load_document(self.passport(3))
+        artifacts = {row['id']: row for row in doc['artifacts']}
+        binding = next(row for row in artifacts['results']['depends_on'] if row['artifact_id'] == 'table')
+        table = artifacts['table']
+        binding.update(version=table['version'], sha256=table['sha256'])
+        rebound = validator.Validator(self.project).run(doc)
+        self.assertEqual(rebound['errors'], [])
+        self.assertEqual(states(rebound, 'checks'), {
+            'design-check': 'current', 'results-check': 'stale', 'discussion-check': 'stale',
+        })
+        self.assertEqual(states(rebound, 'approvals'), {'synthetic-discussion': 'stale'})
 
     def test_progress_recomputes_bindings_and_resume_refuses_changed_checkpoint(self):
         self.cli('--output', '--pause')

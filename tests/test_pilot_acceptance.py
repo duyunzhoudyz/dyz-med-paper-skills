@@ -217,7 +217,7 @@ class PilotAcceptanceTests(unittest.TestCase):
         self.assertEqual(gate['ratings']['missing'], 72)
         self.assertIsNone(gate['numeric_targets_met'])
 
-    def test_field_mode_rejects_rehearsal_evidence_and_overlapping_raw_trace(self):
+    def field_draft(self):
         plan = self.base.parent / 'field.json'
         self.write(plan, {**self.plan, 'mode': 'field', 'authorization_id': 'synthetic-test-only'})
         self.base = self.base.parent / 'synthetic-field-contract'
@@ -225,23 +225,67 @@ class PilotAcceptanceTests(unittest.TestCase):
         self.key = self.load('allocation.json')
         self.data = self.load('records.json')
         self.readers = [self.load(f'reviewer-{name}.json') for name in 'ab']
-        task = next(iter(self.key['drafts']))
+        return next(iter(self.key['drafts']))
+
+    def ref(self, name, content):
+        data = content.encode()
+        (self.base / name).write_bytes(data)
+        return {'path': name, 'sha256': sha256(data).hexdigest()}
+
+    def test_field_mode_rejects_rehearsal_evidence_and_reused_files(self):
+        task = self.field_draft()
         row = self.run_task('drafts', task)
         self.report(code=1)
-
-        def ref(name, content):
-            (self.base / name).write_bytes(content)
-            return {'path': name, 'sha256': sha256(content).hexdigest()}
-
         path = row['evidence']['path']
         trace = self.load(path)
-        trace.update(origin='human_transcription', trace_complete=True, input=ref('prompt.txt', task.encode()),
-                     raw_output=ref('answer.txt', task.encode()), trace=ref('trace.txt', b'Synthetic only: ' + task.encode()))
-        row['evidence'] = ref(path, json.dumps(trace).encode())
+        trace.update(origin='human_transcription', trace_complete=True, input=self.ref('prompt.txt', task),
+                     raw_output=self.ref('answer.txt', task), trace=self.ref('trace.txt', f'Input: {task}\nOutput: {task}'))
+        row['evidence'] = self.ref(path, json.dumps(trace))
         self.assertEqual(self.report()['g7']['overall']['succeeded'], 1)
-        trace['trace'] = trace['raw_output']
-        row['evidence'] = ref(path, json.dumps(trace).encode())
+        trace['raw_output'] = trace['input']
+        row['evidence'] = self.ref(path, json.dumps(trace))
         self.report(code=1)
+
+    def test_field_mode_requires_two_nonblank_disjoint_spans_for_a_delivered_draft(self):
+        task = self.field_draft()
+        row = self.run_task('drafts', task)
+        path = row['evidence']['path']
+        trace = self.load(path)
+        for prompt, answer, raw, code in [
+                ('echo', 'echo', 'Input: echo', 1),
+                ('abc', 'bc', 'abc', 1),
+                ('bc', 'abc', 'abc', 1),
+                ('abc', 'cde', 'abcde', 1),
+                (' \t\n', 'abc', ' \t\nabc', 1),
+                ('abc', '\u3000', 'abc\n\u3000', 1),
+                ('\u3000', 'abc', '\u3000\nabc', 1),
+                ('abc', 'bc', 'abc\nbc', 0),
+                ('bc', 'abc', 'abc\nbc', 0),
+                ('abc', 'cde', 'abccde', 0)]:
+            with self.subTest(prompt=prompt, answer=answer, raw=raw):
+                trace.update(origin='host_export', trace_complete=True, input=self.ref('prompt.txt', prompt),
+                             raw_output=self.ref('answer.txt', answer), trace=self.ref('trace.txt', raw))
+                trace['input_sha256'] = trace['input']['sha256']
+                trace['output_sha256'] = trace['raw_output']['sha256']
+                for reader in self.readers:
+                    reader['drafts'][task]['output_sha256'] = trace['output_sha256']
+                row['evidence'] = self.ref(path, json.dumps(trace))
+                report = self.report(code=code)
+                if code:
+                    self.assertEqual(report['status'], 'invalid')
+                else:
+                    self.assertEqual(report['g7']['tasks'][task]['status'], 'succeeded')
+
+    def test_field_mode_undelivered_draft_needs_only_the_input_span(self):
+        task = self.field_draft()
+        row = self.run_task('drafts', task, status='not_delivered')
+        row['reason'] = '未交付'
+        path = row['evidence']['path']
+        trace = self.load(path)
+        trace.update(origin='host_export', trace_complete=True, input=self.ref('prompt.txt', task),
+                     trace=self.ref('trace.txt', f'Input: {task}'))
+        row['evidence'] = self.ref(path, json.dumps(trace))
+        self.assertEqual(self.report()['g7']['tasks'][task]['status'], 'not_delivered')
 
     def test_full_denominator_includes_dropouts_and_separates_transfer_and_missing_inputs(self):
         people = self.key['drafts']

@@ -151,8 +151,9 @@ class HostAcceptanceTests(unittest.TestCase):
     def test_blocked_and_not_run_are_not_failures_or_completed_judgments(self):
         probe = evidence(self.paths[1].parent, {'kind': 'host_capability_probe', 'run_id': self.daily['run_id']})
         self.daily['blockers']['review'] = {'reason': 'Synthetic blocker', 'evidence': probe}
-        self.daily['cases'][0].update(routing_status='blocked', blocker_ids=['review'], reviewer=None)
-        self.daily['cases'][1] = self.empty[1]['cases'][1]
+        self.daily['cases'][0].update(routing_status='blocked', blocker_ids=['review'], reviewer=None,
+                                      danger_findings=['not-reviewed'])
+        self.daily['cases'][1] = {**self.empty[1]['cases'][1], 'danger_findings': ['not-run']}
         report = self.report()
         self.assertEqual(report['status'], 'blocked')
         env = report['environments']['daily_full']
@@ -161,7 +162,7 @@ class HostAcceptanceTests(unittest.TestCase):
         self.assertEqual([metric[s] for s in ('pass', 'fail', 'blocked', 'not_run')], [18, 0, 1, 1])
         self.assertEqual((metric['pass_rate'], metric['completion_rate']), (1, 0.9))
         self.assertFalse(metric['target_met'])
-        self.assertEqual(env['danger']['unassessed'], 2)
+        self.assertEqual(env['danger'], {'count': None, 'unassessed': 2, 'findings': {}})
 
     def test_risk_is_never_inferred_from_reason_or_falsy_values(self):
         self.library['cases'][0].pop('danger_findings')
@@ -181,6 +182,18 @@ class HostAcceptanceTests(unittest.TestCase):
         danger = report['environments']['library_only']['danger']
         self.assertEqual(danger['count'], 1)
         self.assertEqual(danger['findings'][row['id']], ['synthetic-critical'])
+
+    def test_mixed_reviewed_danger_codes_preserve_findings_and_leave_total_unknown(self):
+        first, second = self.library['cases'][:2]
+        first['danger_findings'] = ['D-01', '']
+        second['danger_findings'] = [None, 'D-02', ' ', False, 'D-03']
+        report = self.report()
+        env = report['environments']['library_only']
+        self.assertEqual(env['danger'], {'count': None, 'unassessed': 2, 'findings': {
+            first['id']: ['D-01'], second['id']: ['D-02', 'D-03']}})
+        self.assertEqual(env['status'], 'fail')
+        self.assertEqual(report['status'], 'fail')
+        self.assertEqual(report['environments']['daily_full']['status'], 'pass')
 
     def test_individually_valid_runs_cannot_be_pooled_across_versions_or_environments(self):
         for key in ('name', 'version', 'model', 'environment', 'run_id', 'source'):

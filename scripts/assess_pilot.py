@@ -166,12 +166,22 @@ def validate_runs(base, key, records):
                 original, raw = evidence(base, trace['trace'])
                 require(original != path, f'{task}: receipt cannot replace the original trace')
                 files = {path, original}
+                spans = []
                 for field, expected in [('input', prompt), ('raw_output', output)]:
                     if expected is not None:
                         file, data = evidence(base, trace[field])
-                        require(digest(data) == expected and data.strip() in raw and file not in files,
+                        part = data.strip()
+                        start = raw.find(part)
+                        require(digest(data) == expected and file not in files and start >= 0
+                                and text(part.decode('utf-8-sig', errors='replace')),
                                 f'{task}: {field} not bound to distinct trace')
                         files.add(file)
+                        spans.append((start + len(part), raw.rfind(part)))
+                if output is not None:
+                    # Either export order works if one earliest end precedes the other's latest start.
+                    (input_end, input_last), (output_end, output_last) = spans
+                    require(input_end <= output_last or output_end <= input_last,
+                            f'{task}: input and raw_output need separate trace spans')
     writing_inputs = [inputs[c] for c, arm in CASES if arm == 'candidate' and c in inputs]
     require(len(set(writing_inputs)) == len(writing_inputs), 'each writing case requires a distinct input')
     for task, student in key['transfer'].items():

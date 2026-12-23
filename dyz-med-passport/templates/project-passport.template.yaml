@@ -56,6 +56,9 @@ checks: []
 #     - artifact_id: methods
 #       version: v1
 #       sha256: <运行时实际输入字节SHA256>
+#   dependency_snapshot:  # 检查时逐层记录派生输入所用的来源，不含无关工件。
+#     methods:
+#       protocol: {version: v1, sha256: <检查时方案原始文件字节SHA256>}
 #   execution_status: not_run  # not_run / blocked / failed / completed
 #   applicability: unknown  # applicable / not_applicable / unknown
 #   applicability_reason: 尚未核对检查适用范围
@@ -94,6 +97,7 @@ human_approvals:
 # confirmed/declined必填 targets:[{artifact_id, version, sha256}]、role、
 # confirmed_at（带时区）、source:{kind: human, actor_id, statement,
 # reference:{path, sha256}, locator}。实际批准须核对原始人类来源及动作范围。
+# 派生目标同时保存批准时的 dependency_snapshot，格式同检查记录。不得按现状补写旧快照。
 # 不保存患者信息，不由校验器填写或批准；布尔值和旧字符串仅为未核实记录。
 
 history: []
