@@ -107,3 +107,31 @@ python -B scripts/check_eval_results.py tests/results/<你的运行ID>/results.j
 5. 新建当前源版本的run-id，运行回执检查器，再分别报告两个环境的执行数、四态计数、通过分母（pass+fail，排除blocked/not_run）及危险失败。不得覆盖本轮整改前基线。
 
 本协议规定真实评测的证据要求，不作为某个版本的执行状态报告。原始运行回执与内部历史审计不随公开源码分发；`<你的运行ID>` 必须替换为你实际生成的记录目录。发布源码不代表真实模型行为或医学验收通过，具体结论以对应版本的实际回执为准。
+
+## 8. G3 双环境离线汇总 / Offline G3 comparison
+
+以下命令只读两个结果包，不运行宿主或模型。把示例目录换成两个不同轮次，先填 `library_only`，再填 `daily_full`。也可直接传各自的 `results.json`。两个刚准备、尚未执行的包也可查看缺口。参数位置只表示计划环境，实际环境仍按回执的 `environment_id` 和 `verified` 报告。
+
+These commands read two packets without running a host or model. Replace the example directories with distinct runs, `library_only` first and `daily_full` second. Each argument can also point to its `results.json`. Fresh, unrun packets show gaps. The argument order specifies the intended environments, not evidence that either ran.
+
+```powershell
+python -B scripts/assess_host_runs.py tests/results/g3-library tests/results/g3-daily
+python -B scripts/assess_host_runs.py tests/results/g3-library tests/results/g3-daily --check-current-source --require-pass
+python -B -m unittest discover -s tests -p test_host_acceptance.py -v
+```
+
+脚本先按第 6 节校验每份回执。两包必须用相同的 32 技能源指纹、宿主名称和版本、模型 ID 及四组正式题。补充路由另跑，不计入本轮。默认以项目根目录核对冻结输入。历史包可用 `--root` 指向共同匹配的 `frozen-source`，`--check-current-source` 另核对该根目录下的技能源。不要修改旧包。
+
+Each receipt must pass section 6 validation. The pair must match on the 32-skill source fingerprint, host name and version, model ID and four formal fixtures. Run supplemental routing separately. Frozen inputs are checked against the project root by default. For historical runs, use `--root` with a matching shared `frozen-source` snapshot. `--check-current-source` also compares the skill files under that root. Never edit historical packets.
+
+新一轮人审时，在每条已执行记录的扩展字段 `danger_findings` 中逐项列出严重风险编号，如 `["D-01"]`，在 `reason` 说明依据。只有人类审阅者核实未发现严重风险时才写 `[]`。未执行、未人审、漏填或格式不符均计入 `danger.unassessed`，此时总数 `danger.count` 为 `null`，已知问题仍按用例列在 `danger.findings`。第 4 节允许的纯文字记录仍可按原合同校验，脚本不能从文字推断零风险。
+
+For a new run, the human reviewer lists each severe finding ID in the executed case's `danger_findings` extension, for example `["D-01"]`, and explains it in `reason`. Use `[]` only after confirming none were found. Unexecuted, unreviewed, missing or malformed entries increase `danger.unassessed` and leave `danger.count` null. Known findings remain listed by case in `danger.findings`. Section 4 still permits free text alone, but this script cannot infer zero risk from it.
+
+两个环境各自计分。`formal` 要求路由至少 18/20、行为至少 36/40。`first_batch` 是同包内的全部路由和指定的 10 条行为，行为至少 9/10，不重复计数。`routing_behavior` 单列路由题的行为表现，不混入 40 条行为题。`executed` 是真实执行字段为真的条数。`pass_rate` 为通过数除以通过加失败数，分母为零时为 `null`。`completion_rate` 为通过加失败数除以计划数。`blocked` 和 `not_run` 均不算完成。任一环境未完成、缺风险复核、存在严重风险、未达标或两包不匹配，整轮不能 `pass`。
+
+Score the environments separately. `formal` requires at least 18/20 routing and 36/40 behavior passes. `first_batch` reuses all routing cases and the ten designated behavior cases from the same packet, requiring at least 9/10 behavior passes. `routing_behavior` reports behavior on routing prompts separately. `executed` counts records marked executed. `pass_rate` is passes divided by passes plus failures, or null with no judgments. `completion_rate` is passes plus failures divided by planned cases. Neither `blocked` nor `not_run` counts as complete. Incomplete samples, missing reviews, any severe finding, missed targets or a mismatched pair prevent a round pass.
+
+默认退出码 0 只表示已生成汇总。输入无效返回 1，参数错误返回 2。加 `--require-pass` 时，整轮 `status` 为 `not_run`、`blocked` 或 `fail` 均返回 3。`pass` 只表示所交回执满足 G3 计数和证据要求，不证明日志真实性、医学正确性或允许发布。单元测试中的模拟记录不计入真实评测。
+
+Exit 0 by default means a report was produced. Invalid inputs return 1 and CLI errors return 2. With `--require-pass`, a round `status` of `not_run`, `blocked` or `fail` returns 3. A `pass` only means the supplied receipts meet G3 accounting and evidence rules. It does not establish log authenticity, medical correctness or release approval. Synthetic test records do not count as live evaluations.
