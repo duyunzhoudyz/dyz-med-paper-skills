@@ -173,12 +173,13 @@ def validate_runs(base, key, records):
                     if expected is not None:
                         file, data = evidence(base, trace[field])
                         part = data.strip()
-                        # Keep original hashes across arms; padding is not a new task.
+                        content = part.decode('utf-8-sig', errors='surrogateescape')
+                        # Normalize only the duplicate key; trace spans and cross-arm hashes use original bytes.
                         if field == 'input':
-                            materials[case] = digest(part.replace(b'\r\n', b'\n'))
+                            normalized = '\n'.join(content.strip().splitlines())
+                            materials[case] = digest(normalized.encode('utf-8', errors='surrogateescape'))
                         start = raw.find(part)
-                        require(digest(data) == expected and file not in files and start >= 0
-                                and text(part.decode('utf-8-sig', errors='replace')),
+                        require(digest(data) == expected and file not in files and start >= 0 and text(content),
                                 f'{task}: {field} not bound to distinct trace')
                         files.add(file)
                         spans.append((start + len(part), raw.rfind(part)))

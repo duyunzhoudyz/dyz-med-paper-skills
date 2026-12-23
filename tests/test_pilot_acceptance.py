@@ -304,6 +304,17 @@ class PilotAcceptanceTests(unittest.TestCase):
                 self.assertEqual(self.report(code=1)['status'], 'invalid')
             submit(group, task, original)
 
+        prompt = '队列研究\n核对结果'
+        for group, task, reference_group, reference in [('outputs', second, 'outputs', first),
+                                                       ('transfer', transfer, 'drafts', student)]:
+            submit(reference_group, reference, prompt)
+            for duplicate in ('\u3000' + prompt, prompt + '\u00a0', '队列研究\r核对结果', '队列研究\r\n核对结果'):
+                with self.subTest(group=group, material=repr(duplicate)):
+                    submit(group, task, duplicate)
+                    self.assertEqual(self.report(code=1)['status'], 'invalid')
+            submit(group, task, '队列研究\n核对讨论')
+            self.assertEqual(self.report()['g7']['transfer']['succeeded'], 1)
+
     def test_field_mode_undelivered_draft_needs_only_the_input_span(self):
         task = self.field_draft()
         row = self.run_task('drafts', task, status='not_delivered')
