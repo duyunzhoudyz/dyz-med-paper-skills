@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Synchronize only declared shared resources while keeping every skill self-contained."""
 import argparse
+import ast
 import json
 from pathlib import Path
 
@@ -17,6 +18,18 @@ PAIRS = [
 ]
 
 
+# These CLIs also run as single files copied into a paper project.
+PRODUCERS = ('dyz-med-results/scripts/check_result_consistency.py',
+             'dyz-med-screening-pipeline/scripts/compute_prisma_counts.py',
+             'dyz-med-cnki/scripts/verify_references.py')
+
+
+def snapshot_function(script):
+    tree = ast.parse(script)
+    node, = (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == 'dependency_snapshot')
+    return ast.get_source_segment(script, node)
+
+
 def synchronize(root, apply=False):
     changed = []
     for source, target in PAIRS:
@@ -29,6 +42,20 @@ def synchronize(root, apply=False):
             if apply:
                 b.parent.mkdir(parents=True, exist_ok=True)
                 b.write_bytes(data)
+    passport = root / 'dyz-med-passport/scripts/validate_passport.py'
+    if not passport.resolve().is_relative_to(root.resolve()):
+        raise ValueError('Passport escapes repository')
+    canonical = snapshot_function(passport.read_text(encoding='utf-8'))
+    for target in PRODUCERS:
+        path = root / target
+        if not path.resolve().is_relative_to(root.resolve()):
+            raise ValueError('Producer escapes repository')
+        script = path.read_bytes().decode('utf-8')
+        existing = snapshot_function(script)
+        if existing != canonical:
+            changed.append(target)
+            if apply:
+                path.write_bytes(script.replace(existing, canonical, 1).encode('utf-8'))
     return {'consistent': not changed or apply, 'changed': changed, 'applied': apply}
 
 

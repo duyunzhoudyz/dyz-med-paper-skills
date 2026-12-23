@@ -95,6 +95,10 @@ class ArtifactHandoffTests(unittest.TestCase):
             add('references', 'references.json', data['references'])
             add('responses', 'responses.json', data['responses'])
             manifest = {'artifacts': entries, 'roles': {'references': 'references', 'responses': 'responses'}}
+        if variant in ('derived', 'rewired'):
+            add('source-table', 'source-table.csv', 'group,n\nA,13\n')
+            version = 'v2' if variant == 'rewired' else 'v1'
+            entries[0]['depends_on'] = [{'artifact_id': 'source-table', 'version': version, 'sha256': entries[-1]['sha256']}]
         write(root / 'manifest.json', manifest)
         args = [sys.executable, '-B', str(script), 'manifest.json', '--root', str(root)]
         if producer == 'prisma':
@@ -106,6 +110,10 @@ class ArtifactHandoffTests(unittest.TestCase):
         before = {path.name: path.read_bytes() for path in root.iterdir()}
         process = subprocess.run(args, cwd=root, capture_output=True, text=True, encoding='utf-8', timeout=30)
         self.assertEqual(before, {name: (root / name).read_bytes() for name in before})
+        if variant == 'rewired' and producer != 'prisma':
+            self.assertFalse((root / 'check.json').exists())
+            self.assertFalse((root / 'report.json').exists())
+            return process, None, None
         self.assertTrue((root / 'check.json').exists(), process.stdout + process.stderr)
         document = json.loads((root / 'check.json').read_bytes())
         report = json.loads((root / 'report.json').read_bytes())
@@ -149,6 +157,31 @@ def handoff_test(case):
         closed = self.validate(document, 0 if execution == 'completed' else 1)
         if execution != 'completed':
             self.assertIn('UNVERIFIED_CLOSURE', {e['code'] for e in closed['errors']})
+    return test
+
+
+def derived_test(producer):
+    def test(self):
+        process, doc, _ = self.stage(producer, 'derived')
+        self.assertEqual(process.returncode, 0, process.stdout + process.stderr)
+        derived = {'results': 'analysis-results', 'references': 'references', 'prisma': 'screening-data'}[producer]
+        snapshot = {derived: {'source-table': {'version': 'v1', 'sha256': sha(self.root / 'source-table.csv')}}}
+        self.assertEqual(doc['checks'][0].get('dependency_snapshot'), snapshot)
+        self.assertEqual(self.validate(doc)['checks'][0]['freshness'], 'current')
+        item = next(a for a in doc['artifacts'] if a['id'] == derived)
+        item['depends_on'] = []
+        self.assertEqual(self.validate(doc, 3)['checks'][0]['freshness'], 'stale')
+    return test
+
+
+def rewired_test(producer):
+    def test(self):
+        process, doc, _ = self.stage(producer, 'rewired')
+        if producer == 'prisma':
+            self.assertEqual(process.returncode, 1)
+            self.assertEqual(doc['checks'][0]['execution_status'], 'failed')
+        else:
+            self.assertEqual(process.returncode, 2, process.stdout + process.stderr)
     return test
 
 
@@ -212,6 +245,8 @@ for case in CASES:
     setattr(ArtifactHandoffTests, f'test_handoff_{case[0]}_{case[1]}', handoff_test(case))
 for producer in TOOLS:
     setattr(ArtifactHandoffTests, f'test_lifecycle_{producer}', lifecycle_test(producer))
+    setattr(ArtifactHandoffTests, f'test_derived_{producer}', derived_test(producer))
+    setattr(ArtifactHandoffTests, f'test_rewired_{producer}', rewired_test(producer))
 
 
 if __name__ == '__main__':

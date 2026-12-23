@@ -140,6 +140,10 @@ Python API：`validate(passport_path: Path, root: Path | None = None) -> dict`�
 
 PRISMA可用 `scope.domain` 与 domain_result.namespace=`prisma_counts`；统计对账可用 `result_consistency`，各自定义领域值及业务CSV/JSON字段，不需要导入此脚本。验证器的输入检查并不代替行级计数、单位/人群判断或数值核对。仅安装任一单技能时，可按同形字段交付独立记录并明确根路径，不强制安装dyz-med-passport。
 
+结果对账、题录核对和 PRISMA 计数均保留输入清单中的 `depends_on`。派生输入的直接和间接来源要全部列入本次 `artifacts`。生产者按执行时的版本和字节核对依赖关系，写入 `checks[].dependency_snapshot`。缺失、重复、循环或版本不符时不能生成已完成的检查。无依赖时仍可使用旧格式。
+
+Result, reference and PRISMA tools capture declared dependencies when producing a check. Include all upstream artifacts in the same manifest. Missing, duplicate, cyclic or stale bindings prevent a completed receipt. Never populate a historical receipt from the current graph.
+
 ## 7. 用合成项目练习五轮续写 / Five-round synthetic walkthrough
 
 在源码仓库根目录运行，使用 Python 3.10+ 标准库。演示入口还需要仓库内的修回脚本，单独安装护照技能仍可独立校验。仅使用随脚本提供的虚构数据。不要传入真实项目、审阅材料或批准记录。

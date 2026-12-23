@@ -147,6 +147,15 @@ class ClaimSupport(unittest.TestCase):
                 self.assertEqual(result['citation_checks'][0]['human_support_status'], 'SUPPORTED')
                 self.assertEqual(result['scientific_acceptance'], 'not_assessed')
 
+    def test_notice_on_ambiguous_reference_requires_review_not_confirmed_retraction(self):
+        records = registry()
+        records['sources'][0]['citation'].update(identity_status='unverified', retraction_status='candidate_notice')
+        report = run_audit(records)
+        self.assertEqual(report['status'], 'needs_review')
+        self.assertEqual({item['code'] for item in report['issues']},
+                         {'CITATION_IDENTITY_UNVERIFIED', 'CITATION_NOTICE_REVIEW'})
+        self.assertEqual(report['citation_checks'][0]['retraction_status'], 'candidate_notice')
+
     def test_refreshing_registry_does_not_transfer_citation_decisions(self):
         for field in ('reference_id', 'source_sha256'):
             with self.subTest(field=field):

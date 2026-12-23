@@ -260,7 +260,7 @@ def author_names(values):
             for name in re.split(r'[;；、，]|(?<=[\u3400-\u9fff]),| and ', value) if name.strip()]
 
 
-def mapped_record(fields):
+def mapped_record(fields, *, ris=False):
     mapping = {key: ALIASES[label(key)] for key in fields if label(key) in ALIASES}
     if not {'title', 'doi', 'pmid'}.intersection(mapping.values()):
         raise ValueError('No recognized title, DOI or PMID column/label')
@@ -287,11 +287,26 @@ def mapped_record(fields):
             conflicts.append(target)
         elif entries:
             row[target] = entries[0]
+    if ris and ('SP' in fields or 'EP' in fields):
+        mapping.update({tag: 'page' for tag in ('SP', 'EP') if tag in fields})
+        starts = {v for v in fields.get('SP', []) if v}
+        ends = {v for v in fields.get('EP', []) if v}
+        if 'page' in row:
+            # A partial range may corroborate an existing page field, never replace it.
+            pages = re.split(r'\s*[-–—]+\s*', row['page'], maxsplit=1)
+            starts.add(pages[0])
+            ends.add(pages[-1])
+        if 'page' not in conflicts:
+            if len(starts) > 1 or len(ends) > 1:
+                row.pop('page', None)
+                conflicts.append('page')
+            elif starts and 'page' not in row:
+                row['page'] = '-'.join((*starts, *ends))
     if row['first_author']:
         names = bylines[0] if bylines else [row['first_author']]
         if any(other != names for other in bylines):
             conflicts.append('authors')
-            names = [row['first_author']]
+            names = []
         row['authors'] = [{'literal': name} for name in names]
     if not any(row[k] for k in ('title', 'doi', 'pmid')) and not conflicts:
         raise ValueError('Record lacks a title and identifiers')
@@ -375,7 +390,8 @@ def zotero_items(records):
             item['type'] = types.get(label(row.get('type', '')), 'article-journal' if row['journal'] else 'article')
         if row.get('authors'):
             item['author'] = row['authors']
-        elif row['first_author']:
+        # An empty byline marks a conflict; only legacy records without this field need a fallback.
+        elif 'authors' not in row and row['first_author']:
             raw = origin['raw_fields']
             authors = raw.get('AU') or raw.get('A1') or raw.get('FAU') or raw.get('author') or [row['first_author']]
             item['author'] = [{'literal': name} for name in author_names(authors)]
@@ -428,8 +444,8 @@ def import_files(paths, *, source=None, encoding='auto'):
         for index, fields in enumerate(rows, 1):
             origin = {'input_sha256': digest, 'record_number': index, 'raw_fields': fields,
                       'path': str(path), 'format': fmt, 'source': source or 'local'}
-            if fmt in {'table', 'labels', 'ris'}:
-                row, origin['field_map'], conflicts = mapped_record(fields)
+            if fmt in {'table', 'labels', 'ris', 'bibtex'}:
+                row, origin['field_map'], conflicts = mapped_record(fields, ris=fmt == 'ris')
             elif fmt == 'csl':
                 row, origin['field_map'], conflicts = csl_record(fields)
             else:

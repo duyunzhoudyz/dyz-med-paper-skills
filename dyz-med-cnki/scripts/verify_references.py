@@ -3,6 +3,7 @@
 import argparse
 import csv
 from datetime import datetime, timezone
+from graphlib import TopologicalSorter
 import hashlib
 import html
 import io
@@ -295,40 +296,36 @@ class SavedExport:
         if provider not in LOCAL_EXPORTS:
             raise ValueError('未知离线来源')
         self.provider, self.artifact_id = provider, artifact_id
+        items, wrapped = None, False
         if isinstance(document, list):
             items = document
         elif isinstance(document, dict) and not document.get('error'):
-            if provider == 'openalex':
+            if provider == 'openalex' and 'resultList' not in document:
                 items = document.get('results', [document])
-            else:
+                wrapped = 'results' in document
+            elif provider == 'europepmc' and 'results' not in document:
                 result_list = document.get('resultList')
                 items = result_list.get('result') if isinstance(result_list, dict) else None
-        else:
-            items = None
-        if not isinstance(items, list):
+                wrapped = True
+        if not isinstance(items, list) or not (items or wrapped):
             raise ValueError(f'无法识别 {provider} 导出的记录数组')
-        # 公共题名和标识符不能证明来源；同时检查响应外层和记录，防止错套外层漏掉撤稿提示。
-        formats = set()
-        if isinstance(document, dict):
-            if 'results' in document:
-                formats.add('openalex')
-            if 'resultList' in document:
-                formats.add('europepmc')
         self.records = []
         self.index = {}
         for number, value in enumerate(items, 1):
             actual, notices = export_metadata(provider, value)
+            # 只有合法响应外层能为整批提供来源，裸数组中的记录不能互相证明格式。
+            formats = {provider} if wrapped else set()
             if ({'ids', 'authorships', 'publication_year', 'primary_location', 'is_retracted', 'display_name'}.intersection(value)
                     or re.fullmatch(r'(?:https?://openalex\.org/)?W\d+', str(value.get('id', '')), re.I)):
                 formats.add('openalex')
             if {'source', 'pubYear', 'authorList', 'authorString', 'journalTitle', 'journalInfo', 'pubType', 'pubTypeList'}.intersection(value):
                 formats.add('europepmc')
+            if formats != {provider}:
+                raise ValueError(f'导出记录 {number} 与 {provider} 格式不符或无法确认来源')
             self.records.append((actual, notices))
             for key in IDENTIFIERS:
                 if actual[key]:
                     self.index.setdefault((key, actual[key]), []).append(number)
-        if formats != {provider}:
-            raise ValueError(f'导出格式与 {provider} 不符或无法确认来源')
 
     def lookup(self, row):
         source = {'provider': self.provider, 'artifact_id': self.artifact_id}
@@ -535,6 +532,11 @@ def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", b
                 "claim_support": {"status": "not_assessed", "reason": "题录身份不裁定论断支持关系"}}
         if blocked_reason or invalid or transport is None:
             item["reason"] = blocked_reason or invalid or "offline_no_response"
+            if local and invalid == 'ambiguous_identifier':
+                notices = [dict(notice, candidate_record_number=number) for number in query['candidate_records']
+                           for notice in transport.records[number - 1][1]]
+                if notices:
+                    item.update(publication_notices=notices, retraction_status='candidate_notice')
             records.append(item)
             continue
         if local:
@@ -571,7 +573,7 @@ def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", b
     retraction_alerts = [
         {"id": r["id"], "retraction_status": r["retraction_status"], "notices": r["publication_notices"]}
         for r in records
-        if r.get("retraction_status") in ("retracted", "expression_of_concern", "is_update_notice_itself", "erratum_noted")
+        if r.get("publication_notices")
     ]
     alert_statuses = {a["retraction_status"] for a in retraction_alerts}
     integrity_status = (
@@ -579,6 +581,7 @@ def verify(rows, transport=None, timeout=10.0, max_attempts=1, mode="offline", b
         else "expression_of_concern" if "expression_of_concern" in alert_statuses
         else "update_notice_cited" if "is_update_notice_itself" in alert_statuses
         else "erratum_noted" if "erratum_noted" in alert_statuses
+        else "candidate_notice" if "candidate_notice" in alert_statuses
         else "no_notice_in_record"
     )
     return {"tool": "verify_references/1.0", "mode": mode, "conclusion": conclusion,
@@ -632,6 +635,35 @@ def authorization_reason(auth, reference, artifacts, snapshots, root, queries):
     return None
 
 
+# Synced from validate_passport.py for standalone use.
+def dependency_snapshot(artifacts, ids):
+    """Capture the reviewed edges, rejecting invalid bindings before a producer runs."""
+    snapshot = {}
+    pending = list(ids)
+    while pending:
+        identifier = pending.pop()
+        inputs = artifacts[identifier].get("depends_on", [])
+        if not isinstance(inputs, list):
+            raise ValueError(f"{identifier}: depends_on must be an array")
+        if not inputs or identifier in snapshot:
+            continue
+        # Keep each edge, so rewiring a shared source cannot preserve the snapshot.
+        parents = {}
+        for item in inputs:
+            parent = item.get("artifact_id") if isinstance(item, dict) else None
+            if not isinstance(parent, str) or parent not in artifacts or parent in parents:
+                raise ValueError(f"{identifier}: unknown or duplicate dependency")
+            binding = {key: artifacts[parent][key] for key in ("version", "sha256")}
+            if any(item.get(key) != value for key, value in binding.items()):
+                raise ValueError(f"{identifier}: stale dependency {parent}")
+            parents[parent] = binding
+        snapshot[identifier] = parents
+        pending.extend(parents)
+    if snapshot:
+        TopologicalSorter(snapshot).prepare()
+    return snapshot
+
+
 def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         check_id: str, online=False, authorization_id=None, timeout=10.0,
         max_attempts=1, transport=None):
@@ -662,6 +694,7 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         artifacts[item["id"]] = dict(item)
         snapshots[path] = raw
         inputs.append({"artifact_id": item["id"], "version": item["version"], "sha256": item["sha256"]})
+    dependencies = dependency_snapshot(artifacts, artifacts)
     roles = manifest.get("roles", {"references": "references"})
     if (not isinstance(roles, dict) or set(roles) - {'references', 'responses'} - LOCAL_EXPORTS
             or not text(roles.get('references')) or roles['references'] not in artifacts):
@@ -721,6 +754,8 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
              "report": {"path": report_name, "sha256": sha(raw_report)}, "checked_at": report["checked_at"]}
     if blocked:
         check["reason"] = blocked
+    if dependencies:
+        check["dependency_snapshot"] = dependencies
     record = {"schema_version": "1.1", "artifacts": list(artifacts.values()), "checks": [check]}
     report_path.parent.mkdir(parents=True, exist_ok=True)
     record_path.parent.mkdir(parents=True, exist_ok=True)

@@ -62,4 +62,4 @@ python -B scripts/run_offline_regression.py
 
 队列与诊断案例使用模拟材料，BCG 使用既有汇总数据，不能当作新完成的系统综述。`run_delivery_demo.py` 使用合成材料并植入一次正文数值错误。完整回归还检查原有32技能声明、交接合同、安装和三类研究流程。独立实际CLI试用与人工语义审阅另计，不以单元测试数量充当临床质量。
 
-维护时用 `python -B scripts/sync_shared_resources.py` 检查翻译/deai 脚本及写作参考副本。修改声明的规范源后，显式加 `--apply` 同步；不改用户全局安装。新版本正式模型评测须重新冻结源码并遵守[评测协议](../tests/evaluation-protocol.md)。
+维护时用 `python -B scripts/sync_shared_resources.py` 检查翻译、自然化、引文定位、写作参考以及三个单文件工具中的护照依赖快照函数。修改声明的规范源后，显式加 `--apply` 同步；不改用户全局安装。新版本正式模型评测须重新冻结源码并遵守[评测协议](../tests/evaluation-protocol.md)。

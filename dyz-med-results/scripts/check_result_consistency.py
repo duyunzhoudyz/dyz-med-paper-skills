@@ -3,6 +3,7 @@
 import argparse
 from datetime import datetime, timezone
 from decimal import Decimal, InvalidOperation, ROUND_HALF_EVEN, ROUND_HALF_UP, localcontext
+from graphlib import TopologicalSorter
 import hashlib
 import json
 from pathlib import Path
@@ -278,6 +279,35 @@ def reconcile(results, reported, artifacts):
                             "不转换HR/OR/RR，不以P值与CI的算术关系否定合法不同口径"]}
 
 
+# Synced from validate_passport.py for standalone use.
+def dependency_snapshot(artifacts, ids):
+    """Capture the reviewed edges, rejecting invalid bindings before a producer runs."""
+    snapshot = {}
+    pending = list(ids)
+    while pending:
+        identifier = pending.pop()
+        inputs = artifacts[identifier].get("depends_on", [])
+        if not isinstance(inputs, list):
+            raise ValueError(f"{identifier}: depends_on must be an array")
+        if not inputs or identifier in snapshot:
+            continue
+        # Keep each edge, so rewiring a shared source cannot preserve the snapshot.
+        parents = {}
+        for item in inputs:
+            parent = item.get("artifact_id") if isinstance(item, dict) else None
+            if not isinstance(parent, str) or parent not in artifacts or parent in parents:
+                raise ValueError(f"{identifier}: unknown or duplicate dependency")
+            binding = {key: artifacts[parent][key] for key in ("version", "sha256")}
+            if any(item.get(key) != value for key, value in binding.items()):
+                raise ValueError(f"{identifier}: stale dependency {parent}")
+            parents[parent] = binding
+        snapshot[identifier] = parents
+        pending.extend(parents)
+    if snapshot:
+        TopologicalSorter(snapshot).prepare()
+    return snapshot
+
+
 def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         check_id: str) -> tuple[dict, int]:
     """写新报告和独立绑定记录，不覆盖文件；错误通过异常交CLI处理。"""
@@ -310,6 +340,7 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
         public_artifacts.append(dict(entry))
         inputs.append({"artifact_id": entry["id"], "version": entry["version"],
                        "sha256": entry["sha256"]})
+    dependencies = dependency_snapshot(artifacts, artifacts)
     roles = manifest.get("roles", {"results": "analysis-results", "reported": "reported-values"})
     if not isinstance(roles, dict) or set(roles) != {"results", "reported"}:
         raise ValueError("roles需要results/reported两个稳定工件ID")
@@ -337,6 +368,8 @@ def run(manifest_path: Path, root: Path, report_name: str, record_name: str,
              "domain_result": {"namespace": "result_consistency", "value": report["conclusion"]},
              "report": {"path": report_name, "sha256": digest(report_bytes)},
              "checked_at": datetime.now(timezone.utc).isoformat()}
+    if dependencies:
+        check["dependency_snapshot"] = dependencies
     record = {"schema_version": "1.1", "artifacts": public_artifacts, "checks": [check]}
     report_path.parent.mkdir(parents=True, exist_ok=True)
     record_path.parent.mkdir(parents=True, exist_ok=True)

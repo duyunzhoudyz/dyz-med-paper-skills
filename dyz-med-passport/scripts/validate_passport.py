@@ -84,20 +84,30 @@ def load_document(path):
 
 
 def dependency_snapshot(artifacts, ids):
-    """Copy declared source bindings reachable from the reviewed artifact IDs."""
+    """Capture the reviewed edges, rejecting invalid bindings before a producer runs."""
     snapshot = {}
     pending = list(ids)
     while pending:
         identifier = pending.pop()
-        inputs = artifacts[identifier].get("depends_on")
+        inputs = artifacts[identifier].get("depends_on", [])
+        if not isinstance(inputs, list):
+            raise ValueError(f"{identifier}: depends_on must be an array")
         if not inputs or identifier in snapshot:
             continue
         # Keep each edge, so rewiring a shared source cannot preserve the snapshot.
-        snapshot[identifier] = {
-            item["artifact_id"]: {"version": item["version"], "sha256": item["sha256"]}
-            for item in inputs
-        }
-        pending.extend(snapshot[identifier])
+        parents = {}
+        for item in inputs:
+            parent = item.get("artifact_id") if isinstance(item, dict) else None
+            if not isinstance(parent, str) or parent not in artifacts or parent in parents:
+                raise ValueError(f"{identifier}: unknown or duplicate dependency")
+            binding = {key: artifacts[parent][key] for key in ("version", "sha256")}
+            if any(item.get(key) != value for key, value in binding.items()):
+                raise ValueError(f"{identifier}: stale dependency {parent}")
+            parents[parent] = binding
+        snapshot[identifier] = parents
+        pending.extend(parents)
+    if snapshot:
+        TopologicalSorter(snapshot).prepare()
     return snapshot
 
 
@@ -248,7 +258,7 @@ class Validator:
         self.artifacts[record["id"]] = {
             "actual": actual, "version": record.get("version"),
             "sha256": record.get("sha256"), "freshness": state,
-            "depends_on": record.get("depends_on"),
+            "depends_on": record.get("depends_on", []),
         }
 
     def dependencies(self, records):

@@ -81,7 +81,7 @@ def check_citation(claim, source, evidence, check, text, manuscript_hash, issue)
         notice = result['retraction_status']
         if notice == 'retracted':
             issue('CITATION_RETRACTED', location)
-        elif notice in ('expression_of_concern', 'is_update_notice_itself', 'erratum_noted'):
+        elif notice in ('expression_of_concern', 'is_update_notice_itself', 'erratum_noted', 'candidate_notice'):
             issue('CITATION_NOTICE_REVIEW', location, 'review')
         elif notice != 'no_notice_in_record':
             issue('CITATION_RETRACTION_STATUS_INVALID', location)

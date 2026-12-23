@@ -2,6 +2,7 @@
 """Recompute PRISMA sets from explicit normalized JSON; never decide eligibility."""
 
 import argparse
+from graphlib import TopologicalSorter
 import hashlib
 import json
 import re
@@ -304,6 +305,35 @@ def compute(data: dict, artifact_id: str) -> dict:
     return report
 
 
+# Synced from validate_passport.py for standalone use.
+def dependency_snapshot(artifacts, ids):
+    """Capture the reviewed edges, rejecting invalid bindings before a producer runs."""
+    snapshot = {}
+    pending = list(ids)
+    while pending:
+        identifier = pending.pop()
+        inputs = artifacts[identifier].get("depends_on", [])
+        if not isinstance(inputs, list):
+            raise ValueError(f"{identifier}: depends_on must be an array")
+        if not inputs or identifier in snapshot:
+            continue
+        # Keep each edge, so rewiring a shared source cannot preserve the snapshot.
+        parents = {}
+        for item in inputs:
+            parent = item.get("artifact_id") if isinstance(item, dict) else None
+            if not isinstance(parent, str) or parent not in artifacts or parent in parents:
+                raise ValueError(f"{identifier}: unknown or duplicate dependency")
+            binding = {key: artifacts[parent][key] for key in ("version", "sha256")}
+            if any(item.get(key) != value for key, value in binding.items()):
+                raise ValueError(f"{identifier}: stale dependency {parent}")
+            parents[parent] = binding
+        snapshot[identifier] = parents
+        pending.extend(parents)
+    if snapshot:
+        TopologicalSorter(snapshot).prepare()
+    return snapshot
+
+
 def load_inputs(root: Path, manifest_name: str) -> tuple[dict, list, dict]:
     manifest_path = local_path(root, manifest_name)
     raw = manifest_path.read_bytes()
@@ -335,7 +365,7 @@ def load_inputs(root: Path, manifest_name: str) -> tuple[dict, list, dict]:
         if digest(content) != item["sha256"]:
             raise InputError(f"Input hash mismatch: {item['id']}")
         snapshots[path] = content
-        artifacts.append({k: item[k] for k in ("id", "path", "version", "sha256")})
+        artifacts.append({k: item[k] for k in ("id", "path", "version", "sha256", "depends_on") if k in item})
         by_id[item["id"]] = (path, content)
     dataset_id, tool_id = manifest.get("dataset_artifact_id"), manifest.get("tool_artifact_id")
     if not isinstance(dataset_id, str) or not isinstance(tool_id, str) or dataset_id == tool_id:
@@ -368,9 +398,11 @@ def run(root: Path, manifest_name: str, output_name: str, check_name: str,
         raise InputError("Output parent directories must already exist")
     if not nonempty(run_id):
         raise InputError("Nonempty run-id required")
-    artifacts, snapshots = [], {}
+    artifacts, snapshots, dependencies = [], {}, {}
     try:
         loaded, artifacts, snapshots = load_inputs(root, manifest_name)
+        index = {item["id"]: item for item in artifacts}
+        dependencies = dependency_snapshot(index, index)
         report = compute(loaded["data"], loaded["dataset_id"])
         verify_unchanged(snapshots)
     except (InputError, OSError, ValueError, TypeError, RecursionError) as exc:
@@ -395,6 +427,8 @@ def run(root: Path, manifest_name: str, output_name: str, check_name: str,
         "report": {"path": output_name, "sha256": digest(raw)},
         "checked_at": datetime.now(timezone.utc).isoformat(),
     }
+    if dependencies:
+        check["dependency_snapshot"] = dependencies
     if failed:
         check["reason"] = "Counting could not establish valid stable input; see report.errors"
     receipt = {"schema_version": "1.1", "artifacts": artifacts + [

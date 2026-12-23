@@ -97,6 +97,7 @@ description: >-
   无标识符不联网猜搜题名，保留人工核实。
 - `verify_references.py` 同时解析 Crossref `updated-by`/`relation`/`update-to` 与 PubMed `pubtype`/`references`，
   区分原论文被撤稿（`retracted`）、关注声明（`expression_of_concern`）、勘误（`erratum_noted`）与“所引 DOI/PMID 本身即撤稿或勘误通知”（`is_update_notice_itself`），汇总到顶层 `integrity_status` 与 `retraction_alerts`；命中已撤稿原论文时退出码为 `4`，绝不静默放行。
+- 离线导出匹配到多个候选且有更新或撤稿提示时，保留 `identity_status=unverified` 和 `retraction_status=candidate_notice`。按 `candidate_record_number` 逐条核对，不把候选通知当作所引论文已撤稿，也不填未见提示。
 - 只消费当前输入绑定的报告。记录实际接口、日期、核对字段与差异；报告和引用其哈希的独立check分开。
   输入变化使旧检查失效；检查completed/退出0不代表全文已读、论断SUPPORTED或医学质量通过。
 
