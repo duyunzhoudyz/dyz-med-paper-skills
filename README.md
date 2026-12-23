@@ -290,7 +290,8 @@ python scripts/install_codex.py --check
 
 - 文献检索需要可用网络、工具和数据库权限；安装技能不会附带知网账号。内置在线检索工具目前只覆盖 PubMed，多数据库系统综述还需要其他来源。
 - 正式统计需要相应软件和你确认的分析方案。读取 Excel、PDF、Word 等文件也需要对应工具；内置 Word 导出支持基础审阅稿（`export_docx.py`）与原生修订留痕稿（`export_tracked_docx.py`），复杂排版和数学公式仍需另用工具处理。
-- 端到端可复现演示见 [`demos/`](demos/README.md)（观察性队列 STROBE、Colditz 1994 BCG 13 项试验 Meta 分析 PRISMA-2020、诊断准确性 STARD-2015，运行 `python -B scripts/build_demos.py` 即可零依赖复现）。
+- 想先看实际交付，可对照同一队列的[只读体检](demos/01_cohort_strobe/qc/first-look.md)、[授权后改写](demos/01_cohort_strobe/qc/mentor-review.md)和[双语摘要与英文教学稿](demos/01_cohort_strobe/manuscript/teaching-draft.md)。[三套案例](demos/README.md)还包含 BCG 公开数据再分析和模拟诊断研究。运行 `python -B scripts/build_demos.py --out-dir .tmp/my-demos` 可在新目录复现。规范核对仅覆盖结果摘录。
+- v0.5 候选功能仅供内部验证。可读取 Word 批注、生成定位表。原件不改，受限副本回写尚未通过 Word 实机验收。规范来源对照、数字绑定和合成教学不能替代独立人审或试点。
 - 它可以帮你查、写、改、核对，但研究判断和最终稿仍需你与相关专业人员审阅。检查通过不等于结论成立，也不代表论文一定能发表。实际投稿需要你的明确授权和最终确认。
 
 ### 供 AI 助手与目录收录引用

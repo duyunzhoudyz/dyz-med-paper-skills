@@ -36,6 +36,23 @@ python -B scripts/run_offline_regression.py --output tests/results/offline-my-ru
 
 `fixtures/offline-coverage-v1.json` 是命名分支清单，不是源代码行覆盖率或穷尽证明。已有单工具测试仍由 unittest 自动发现；新增文件只要命名为 `test_*.py` 就进入统一回归。
 
+## v0.5 候选版的分项验收
+
+下列入口分别运行合成对照、列出规范来源、生成新案例和查看五轮写作状态。使用尚不存在的输出目录，不在真实稿件目录试跑。
+
+```powershell
+python -B tests/test_risk_pairs.py
+python -B dyz-med-guideline/scripts/audit_guideline.py review
+python -B scripts/build_demos.py --out-dir .tmp/demos-check
+python -B scripts/run_continuity_demo.py --output .tmp/g5-check --pause
+python -B scripts/run_continuity_demo.py --progress .tmp/g5-check
+python -B scripts/run_continuity_demo.py --resume .tmp/g5-check
+```
+
+G1 的四类数值参考与预设容差在[方法说明](../dyz-med-analyze/references/methodology-references.md)，规范条目的 AI 对照在[来源索引](../dyz-med-guideline/references/versioned-guidelines.md)。G2 每对仅改变一个条件，10 对语义、2 对引文、8 对工作流，明确命中问题码和定位才算检出。正确对照、严重漏检和总检出率分开计。G5 只读查询不得写回，换表须使所有受影响结论和批准待重核。G6 的 6 份可改与 4 份停写样本只测试 XML 和字节约束。
+
+G3 见[真实宿主回执](evaluation-protocol.md)，G4 与 G7 见[盲评及试点](writing-blind-review.md)。这些需要独立的人和环境。未完成时只保留候选实现。公开教学案例不能充当隐藏题，受限 Word 副本须经目标 Word 实机确认才可开放。
+
 ## 离线约束
 
 入口先运行护栏自检，再在父进程与所有获准子进程启用Python审计钩子。DNS、socket操作、系统shell和未获准进程启动被拒绝。仅接受当前Python执行四个既有业务脚本或其字节完全相同的临时副本；子进程使用 `-I -X utf8 -B`（隔离模式忽略环境编码设置，因此显式启用UTF-8），从校验过的字节执行，并禁止再创建进程。四脚本是 passport、结果对账、PRISMA计数、题录身份核对。模型CLI、`python -c` 和冒用脚本名均在启动前被拒绝。

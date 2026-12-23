@@ -34,6 +34,32 @@ class TeachingWorkflowTests(unittest.TestCase):
         for row in matrix['studies']:
             self.assertEqual(set(row['judgments'].values()), {'no_information'})
 
+    def test_review_exercise_keeps_synthetic_flow_separate_from_published_counts(self):
+        study = self.studies[1]
+        exercise = study / 'review-exercise'
+        self.assertTrue((exercise / 'protocol.md').is_file())
+        flow = json.loads((exercise / 'screening.json').read_bytes())
+        self.assertEqual(flow['data_origin'], 'synthetic_only')
+        counted = demos.prisma_counter.compute(flow, 'exercise-screening')
+        self.assertEqual(counted['status'], 'reconciled')
+        self.assertEqual(counted['counts']['included.reports']['count'], 4)
+        self.assertEqual(counted['counts']['included.studies']['count'], 3)
+        self.assertEqual(counted['counts']['database_register.reports_not_retrieved']['count'], 1)
+        self.assertEqual(counted['counts']['database_register.reports_excluded']['count'], 1)
+        recomputed, _, _ = demos.meta_mod.analyze_meta(exercise / 'extraction.csv')
+        self.assertEqual(recomputed['overall']['k'], 3)
+        self.assertEqual({r['study'] for r in recomputed['studies']}, set(counted['counts']['included.studies']['member_ids']))
+        self.assertEqual(recomputed['overall'], json.loads((exercise / 'synthesis.json').read_bytes())['overall'])
+        self.assertEqual(json.loads((study / 'results/meta-analysis-results.json').read_bytes())['overall']['k'], 13)
+
+    def test_diagnostic_teaching_uses_actual_threshold_and_reference_denominators(self):
+        folder = self.studies[2]
+        sheet = folder / 'qc/threshold-exercise.md'
+        self.assertTrue(sheet.is_file())
+        text = sheet.read_text(encoding='utf-8')
+        for value in ('≥ 0.50', '94/110', '143/190', '16/110', '47/190', '94/141'):
+            self.assertIn(value, text)
+
     def test_snapshot_reports_do_not_imply_full_coverage(self):
         data = json.loads((self.root / 'summary.json').read_bytes())
         self.assertEqual(len(data['demos']), 3)

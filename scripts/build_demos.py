@@ -56,6 +56,7 @@ review_docx = load_mod("dyz-med-export/scripts/export_docx.py", "demo_review")
 teaching = load_mod("scripts/build_teaching_pack.py", "demo_teaching")
 diagnose = load_mod('dyz-med-manuscript-diagnose/scripts/review_findings.py', 'demo_diagnose')
 results = load_mod('dyz-med-results/scripts/check_result_consistency.py', 'demo_results')
+prisma_counter = load_mod('dyz-med-screening-pipeline/scripts/compute_prisma_counts.py', 'demo_screening')
 
 
 def sha_file(path: Path) -> str:
@@ -380,6 +381,7 @@ def build_demo_02(base: Path, ts: str) -> dict:
         f"- **Forest SVG provenance**: `{fcheck['status']}` (`figures/figure1-bcg-forest.svg`, scope=`{fcheck['provenance_scope']}`)\n"
         "- **Risk of bias**: unassessed in every domain. The figure is a blank teaching template.\n"
         + teaching.scope_note(prisma_sum, 'prisma')
+        + "- [系统综述练习：从方案到筛选、提取和合成](review-exercise/protocol.md)。单独的合成数据，与 BCG 研究没有对应关系。\n"
         + "- [双语教学稿](manuscript/teaching-draft.md) · [导师体检与修回](qc/mentor-review.md) · [Word 审阅稿](delivery/teaching-review.docx)\n",
         encoding="utf-8",
         newline="\n",
@@ -484,6 +486,7 @@ def build_demo_03(base: Path, ts: str) -> dict:
         f"- **ROC SVG provenance**: `{roc_check['status']}` (`figures/figure1-roc.svg`, scope=`{roc_check['provenance_scope']}`)\n"
         f"- **Evidence audit**: `{ev_audit['status']}` (`qc/evidence-audit-report.json`)\n"
         + teaching.scope_note(stard_sum, 'stard')
+        + "- [阈值和分母练习：漏诊、误报及预测值](qc/threshold-exercise.md)\n"
         + "- [双语教学稿](manuscript/teaching-draft.md) · [导师体检与修回](qc/mentor-review.md) · [Word 审阅稿](delivery/teaching-review.docx)\n",
         encoding="utf-8",
         newline="\n",
@@ -515,6 +518,10 @@ def main(argv: list[str] | None = None) -> int:
         teaching.build(folder, label, args.timestamp, audit_ms, review_docx)
         if label == 'strobe':
             teaching.cohort_review(folder, args.timestamp, diagnose, results, write_json, sha_file)
+        elif label == 'prisma':
+            teaching.review_exercise(folder, args.timestamp, prisma_counter, meta_mod, write_json)
+        else:
+            teaching.threshold_exercise(folder)
     write_json(demos_root / "summary.json", summary)
     (demos_root / "README.md").write_text(
         "# 可复现教学案例 / Reproducible teaching cases\n\n"

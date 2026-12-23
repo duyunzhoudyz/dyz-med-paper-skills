@@ -20,6 +20,12 @@ Methods follow actual execution records; results follow verified outputs. The di
 
 > Draft the discussion first. Give each paragraph a clear role, preserve the result values and explain agreement or disagreement with available literature. List unverified citations as unresolved work.
 
+## Decide whether to review or revise
+
+> Review the results and discussion without editing the draft. Show the three issues most likely to change the conclusion, with quotations, source locations and responsibility for follow-up.
+
+The [read-only example]({{repo}}/blob/main/demos/01_cohort_strobe/qc/first-look.md) flags an unwarranted claim of prevention. Compare the [authorized teaching revision]({{repo}}/blob/main/demos/01_cohort_strobe/manuscript/teaching-draft.md). Recheck affected text and approvals when a table changes. A status query does not update records.
+
 ## 3. Check the draft and hand it over
 
 Confirm that the body, tables, figures and abstract use the same result version. Check numerical and citation consistency, then review whether evidence supports the important claims. Deliver the draft with revision reasons and unresolved questions for supervisor or collaborator review.

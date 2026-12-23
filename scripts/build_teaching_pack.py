@@ -140,6 +140,83 @@ def synthesis(data):
     }
 
 
+def review_exercise(folder, timestamp, counter, meta, write_json):
+    """Keep the synthetic screening log separate from the historical BCG trial counts."""
+    dest = folder / 'review-exercise'
+    dest.mkdir(exist_ok=True)
+    data = {'schema_version': '1.0', 'protocol_version': 'synthetic-visit-v1', 'data_origin': 'synthetic_only',
+            'exclusion_reasons': ['wrong_design'], 'records': [], 'reports': [], 'studies': [],
+            'record_reports': [], 'report_studies': []}
+    for n in range(1, 9):
+        decision = {7: 'exclude', 8: 'not_applicable'}.get(n, 'include')
+        data['records'].append({'record_id': f'r{n}', 'source_id': 'synthetic-A' if n <= 4 else 'synthetic-B',
+                                'source_type': 'database', 'source_record_id': f'sim-{n}',
+                                'decision_source': 'synthetic-exercise', 'decision': decision,
+                                'pre_screen_decision': 'duplicate' if n == 8 else 'retain',
+                                **({'duplicate_of': 'r1'} if n == 8 else {})})
+        if decision != 'include':
+            continue
+        data['record_reports'].append({'record_id': f'r{n}', 'report_id': f'p{n}', 'basis': 'simulated record link'})
+        data['reports'].append({'report_id': f'p{n}', 'source_id': 'synthetic-library', 'source_report_id': f'doc-{n}',
+                                'branch': 'database_register', 'decision_source': 'synthetic-exercise',
+                                'retrieval_status': 'not_retrieved' if n == 6 else 'retrieved',
+                                'decision': {5: 'exclude', 6: 'not_applicable'}.get(n, 'include'),
+                                **({'primary_exclusion_reason': 'wrong_design'} if n == 5 else {})})
+    extraction = ['study,tpos,tneg,cpos,cneg']
+    for sid, reports, events in [('s1', ('p1', 'p2'), (9, 91, 14, 86)), ('s2', ('p3',), (7, 73, 11, 69)),
+                                 ('s3', ('p4',), (15, 105, 13, 107))]:
+        data['studies'].append({'study_id': sid, 'basis': 'synthetic trial ID', 'primary_report': reports[0],
+                                'event_counts': dict(zip(('tpos', 'tneg', 'cpos', 'cneg'), events)),
+                                'bias_review': 'not_run'})
+        for report_id in reports:
+            data['report_studies'].append({'report_id': report_id, 'study_id': sid, 'basis': 'same synthetic trial ID'})
+        extraction.append(','.join([sid, *map(str, events)]))
+    write_json(dest / 'screening.json', data)
+    flow = counter.compute(data, 'exercise-screening')
+    if flow['status'] != 'reconciled':
+        raise ValueError(flow['errors'] + flow['unresolved'])
+    write_json(dest / 'flow.json', flow)
+    table = dest / 'extraction.csv'
+    table.write_text('\n'.join(extraction) + '\n', encoding='utf-8', newline='\n')
+    estimates, _, _ = meta.analyze_meta(table, timestamp=timestamp)
+    write_json(dest / 'synthesis.json', estimates)
+    summary = estimates['overall']
+    low, high = summary['ci_95']
+    counts = {k: v['count'] for k, v in flow['counts'].items()}
+    protocol = ("# 独立合成综述练习 / Synthetic systematic review exercise\n\n"
+                "仅练习方案、筛选流转和二分类合成。下列记录均为虚构，不能用于补写 BCG 数据集的 PRISMA 流程。没有检索数据库、注册、调阅全文或开展真人双人筛选。\n\n"
+                "## 问题与方案 synthetic-visit-v1\n\n"
+                "成人出院后，预约提醒相对常规安排是否减少 30 日内首次失约？限平行随机试验，按随机组计每人至多一次失约。预定用 log RR 的 DerSimonian–Laird 随机效应模型，按研究而非报告计权。\n\n"
+                "检索练习：在两个模拟来源分别用 `(appointment OR visit) AND reminder AND (missed OR nonattendance)` 起草检索式。真正检索时要另存各库完整策略、日期、限制、原始导出与去重理由。两位筛选者独立判定，分歧交第三人；未取得全文与全文排除分开。\n\n"
+                "## 核对记录、报告和研究\n\n"
+                f"[逐行记录](screening.json)中 {counts['database_register.records_identified']} 条题录，去重 {counts['database_register.duplicates_removed']} 条。筛选 {counts['database_register.records_screened']} 条，排除 {counts['database_register.records_excluded']} 条。"
+                f"寻求报告 {counts['database_register.reports_sought']} 份，未取回 {counts['database_register.reports_not_retrieved']} 份，因设计不符排除 {counts['database_register.reports_excluded']} 份。"
+                f"最后 {counts['included.reports']} 份报告对应 {counts['included.studies']} 项研究。对照[计算明细](flow.json)，p1 和 p2 属于同一试验，只从 p1 提取一次。\n\n"
+                "[提取表](extraction.csv)中 tpos、tneg 是提醒组失约和未失约人数，cpos、cneg 对应常规组。核对研究编号、主要报告与事件方向后，再看[模型结果](synthesis.json)。\n\n"
+                "## 写作示范 / Teaching results\n\n"
+                f"In this simulated review, {counts['included.reports']} reports described {summary['k']} distinct trials. The pooled risk ratio for a missed appointment within 30 days was {summary['pooled_rr']:.3f} (95% CI {low:.3f} to {high:.3f}).\n\n"
+                "练习：如果将 p2 当成另一项试验，合并权重会怎样改变？如果 p6 后续取回，应先复核哪一步？\n\n"
+                "复核提示：先核对试验身份，再更新检索与全文决策。不能因为区间跨 1 就判定两种安排等效。研究少、偏倚和证据确定性均未独立评价，不给临床建议。\n")
+    (dest / 'protocol.md').write_text(protocol, encoding='utf-8', newline='\n')
+
+
+def threshold_exercise(folder):
+    data = json.loads((folder / 'results/diagnostic-metrics.json').read_bytes())
+    cm = data['confusion_matrix']
+    tp, fp, tn, fn = (cm[key] for key in ('tp', 'fp', 'tn', 'fn'))
+    exercise = ("# 诊断阈值与分母 / Diagnostic thresholds and denominators\n\n"
+                f"模拟数据，非诊疗规则。预设评分 ≥ {data['prespecified_threshold']:.2f} 判阳性，低于阈值判阴性。先按模拟参考标签拆分分母，再核对[四格表](../results/confusion-and-metrics.md)。\n\n"
+                f"- 参考阳性 {tp + fn} 例：敏感度 {tp}/{tp + fn}，漏诊比例 {fn}/{tp + fn}。\n"
+                f"- 参考阴性 {tn + fp} 例：特异度 {tn}/{tn + fp}，误报比例 {fp}/{tn + fp}。\n"
+                f"- 评分阳性中的参考阳性比例为 {tp}/{tp + fp}，不是敏感度；评分阴性中的参考阴性比例为 {tn}/{tn + fn}。\n\n"
+                "## 交给导师的问题\n\n"
+                "若另一个门诊患病率降低，而敏感度和特异度保持不变，阳性预测值如何变化？请用参考阴性者增加对误报人数的影响解释。抬高阈值时，应一起检查哪些错误？\n\n"
+                "## 复核提示\n\n"
+                "在上述假设下，阳性预测值降低。对同一评分序列抬高阈值，误报数不会增加，漏诊数不会减少。AUC 描述排序能力，不能代替阈值选择。核实人群、取样过程、参考标准、盲法和排除原因后才能讨论实际场景。\n\n"
+                "The cutoff is a simulation input, not an optimized clinical threshold. Compare false negatives and false positives at the intended operating point. Predictive values depend on prevalence.\n")
+    (folder / 'qc/threshold-exercise.md').write_text(exercise, encoding='utf-8', newline='\n')
+
+
 def diagnostic(data):
     cm = data['confusion_matrix']
     n, cut = data['input']['n'], data['prespecified_threshold']

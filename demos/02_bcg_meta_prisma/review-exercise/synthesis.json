@@ -1,0 +1,94 @@
+{
+  "tool": "meta_analysis/1.0",
+  "generated_at": "2026-11-22T00:00:00+00:00",
+  "input": {
+    "path": "extraction.csv",
+    "sha256": "fa59e769b1e61d29857148b6e7ac345e2b384dfdc81b4b392329d31b1bb43d49",
+    "k": 3
+  },
+  "model": "DerSimonian-Laird random-effects (log Risk Ratio)",
+  "overall": {
+    "k": 3,
+    "pooled_rr": 0.8191,
+    "ci_95": [
+      0.5214,
+      1.2869
+    ],
+    "prediction_interval_95": [
+      0.044,
+      15.321
+    ],
+    "q_stat": 1.59,
+    "df": 2,
+    "tau2": 0.0,
+    "i2_pct": 0.0
+  },
+  "studies": [
+    {
+      "study": "s1",
+      "tpos": 9,
+      "ttotal": 100,
+      "cpos": 14,
+      "ctotal": 100,
+      "continuity_corrected": false,
+      "rr": 0.6429,
+      "ci_low": 0.2917,
+      "ci_high": 1.4167,
+      "weight_pct": 32.69
+    },
+    {
+      "study": "s2",
+      "tpos": 7,
+      "ttotal": 80,
+      "cpos": 11,
+      "ctotal": 80,
+      "continuity_corrected": false,
+      "rr": 0.6364,
+      "ci_low": 0.2599,
+      "ci_high": 1.5582,
+      "weight_pct": 25.45
+    },
+    {
+      "study": "s3",
+      "tpos": 15,
+      "ttotal": 120,
+      "cpos": 13,
+      "ctotal": 120,
+      "continuity_corrected": false,
+      "rr": 1.1538,
+      "ci_low": 0.574,
+      "ci_high": 2.3195,
+      "weight_pct": 41.86
+    }
+  ],
+  "subgroups": {},
+  "leave_one_out": [
+    {
+      "omitted_study": "s1",
+      "pooled_rr": 0.9179,
+      "ci_95": [
+        0.5204,
+        1.6188
+      ],
+      "i2_pct": 5.2
+    },
+    {
+      "omitted_study": "s2",
+      "pooled_rr": 0.8879,
+      "ci_95": [
+        0.5021,
+        1.5702
+      ],
+      "i2_pct": 15.4
+    },
+    {
+      "omitted_study": "s3",
+      "pooled_rr": 0.64,
+      "ci_95": [
+        0.3539,
+        1.1575
+      ],
+      "i2_pct": 0.0
+    }
+  ]
+}

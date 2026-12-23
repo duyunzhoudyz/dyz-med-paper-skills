@@ -1,0 +1,810 @@
+{
+  "schema_version": "1.0",
+  "tool_version": "1.0",
+  "scope": {
+    "domain": "prisma_counts",
+    "description": "Normalized row sets and declared mappings only; no search, deduplication judgment, eligibility judgment or evidence appraisal."
+  },
+  "errors": [],
+  "unresolved": [],
+  "counts": {
+    "database_register.records_identified": {
+      "unit": "record",
+      "count": 8,
+      "member_ids": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r6",
+        "r7",
+        "r8"
+      ],
+      "filter": "branch=database_register; all branch records",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.duplicates_removed": {
+      "unit": "record",
+      "count": 1,
+      "member_ids": [
+        "r8"
+      ],
+      "filter": "branch=database_register; pre_screen_decision=duplicate",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.automation_removed": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; pre_screen_decision=automation",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.other_removed": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; pre_screen_decision=other",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.records_awaiting_screening": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; decision=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.records_screened": {
+      "unit": "record",
+      "count": 7,
+      "member_ids": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r6",
+        "r7"
+      ],
+      "filter": "branch=database_register; decision in [include,exclude,uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.records_excluded": {
+      "unit": "record",
+      "count": 1,
+      "member_ids": [
+        "r7"
+      ],
+      "filter": "branch=database_register; decision=exclude",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.records_advanced": {
+      "unit": "record",
+      "count": 6,
+      "member_ids": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r6"
+      ],
+      "filter": "branch=database_register; decision=include (human advance to retrieval)",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.records_unresolved": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; decision in [uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_sought": {
+      "unit": "report",
+      "count": 6,
+      "member_ids": [
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5",
+        "p6"
+      ],
+      "filter": "branch=database_register; all reports explicitly listed as sought",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_not_retrieved": {
+      "unit": "report",
+      "count": 1,
+      "member_ids": [
+        "p6"
+      ],
+      "filter": "branch=database_register; retrieval_status=not_retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_retrieval_pending": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; retrieval_status=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_retrieved": {
+      "unit": "report",
+      "count": 5,
+      "member_ids": [
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5"
+      ],
+      "filter": "branch=database_register; retrieval_status=retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_awaiting_assessment": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; decision=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_assessed": {
+      "unit": "report",
+      "count": 5,
+      "member_ids": [
+        "p1",
+        "p2",
+        "p3",
+        "p4",
+        "p5"
+      ],
+      "filter": "branch=database_register; decision in [include,exclude,uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_excluded": {
+      "unit": "report",
+      "count": 1,
+      "member_ids": [
+        "p5"
+      ],
+      "filter": "branch=database_register; decision=exclude",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_included": {
+      "unit": "report",
+      "count": 4,
+      "member_ids": [
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "filter": "branch=database_register; decision=include",
+      "source_artifact_id": "exercise-screening"
+    },
+    "database_register.reports_unresolved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=database_register; decision in [uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_identified": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; all branch records",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.duplicates_removed": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; pre_screen_decision=duplicate",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.automation_removed": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; pre_screen_decision=automation",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.other_removed": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; pre_screen_decision=other",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_awaiting_screening": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_screened": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision in [include,exclude,uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_excluded": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=exclude",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_advanced": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=include (human advance to retrieval)",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.records_unresolved": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision in [uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_sought": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; all reports explicitly listed as sought",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_not_retrieved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; retrieval_status=not_retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_retrieval_pending": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; retrieval_status=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_retrieved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; retrieval_status=retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_awaiting_assessment": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_assessed": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision in [include,exclude,uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_excluded": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=exclude",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_included": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision=include",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_record.reports_unresolved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_record; decision in [uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_sought": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; all reports explicitly listed as sought",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_not_retrieved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; retrieval_status=not_retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_retrieval_pending": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; retrieval_status=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_retrieved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; retrieval_status=retrieved",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_awaiting_assessment": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; decision=pending",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_assessed": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; decision in [include,exclude,uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_excluded": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; decision=exclude",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_included": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; decision=include",
+      "source_artifact_id": "exercise-screening"
+    },
+    "other_direct.reports_unresolved": {
+      "unit": "report",
+      "count": 0,
+      "member_ids": [],
+      "filter": "branch=other_direct; decision in [uncertain,conflict]",
+      "source_artifact_id": "exercise-screening"
+    },
+    "identified.database": {
+      "unit": "record",
+      "count": 8,
+      "member_ids": [
+        "r1",
+        "r2",
+        "r3",
+        "r4",
+        "r5",
+        "r6",
+        "r7",
+        "r8"
+      ],
+      "filter": "records.source_type=database",
+      "source_artifact_id": "exercise-screening"
+    },
+    "identified.other_record": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "records.source_type=other_record",
+      "source_artifact_id": "exercise-screening"
+    },
+    "identified.register": {
+      "unit": "record",
+      "count": 0,
+      "member_ids": [],
+      "filter": "records.source_type=register",
+      "source_artifact_id": "exercise-screening"
+    },
+    "included.reports": {
+      "unit": "report",
+      "count": 4,
+      "member_ids": [
+        "p1",
+        "p2",
+        "p3",
+        "p4"
+      ],
+      "filter": "reports.decision=include; union of all branches",
+      "source_artifact_id": "exercise-screening"
+    },
+    "included.studies": {
+      "unit": "study",
+      "count": 3,
+      "member_ids": [
+        "s1",
+        "s2",
+        "s3"
+      ],
+      "filter": "distinct report_studies.study_id where report_id in included.reports",
+      "source_artifact_id": "exercise-screening"
+    }
+  },
+  "exclusions_by_reason": {
+    "database_register": {
+      "wrong_design": {
+        "unit": "report",
+        "count": 1,
+        "member_ids": [
+          "p5"
+        ],
+        "source_artifact_id": "exercise-screening",
+        "filter": {
+          "branch": "database_register",
+          "decision": "exclude",
+          "primary_exclusion_reason": "wrong_design"
+        }
+      }
+    },
+    "other_record": {
+      "wrong_design": {
+        "unit": "report",
+        "count": 0,
+        "member_ids": [],
+        "source_artifact_id": "exercise-screening",
+        "filter": {
+          "branch": "other_record",
+          "decision": "exclude",
+          "primary_exclusion_reason": "wrong_design"
+        }
+      }
+    },
+    "other_direct": {
+      "wrong_design": {
+        "unit": "report",
+        "count": 0,
+        "member_ids": [],
+        "source_artifact_id": "exercise-screening",
+        "filter": {
+          "branch": "other_direct",
+          "decision": "exclude",
+          "primary_exclusion_reason": "wrong_design"
+        }
+      }
+    }
+  },
+  "equations": [
+    {
+      "left": "database_register.records_identified",
+      "right": [
+        "database_register.duplicates_removed",
+        "database_register.automation_removed",
+        "database_register.other_removed",
+        "database_register.records_awaiting_screening",
+        "database_register.records_screened"
+      ],
+      "unit": "record",
+      "left_count": 8,
+      "right_count": 8,
+      "difference": 0
+    },
+    {
+      "left": "database_register.records_screened",
+      "right": [
+        "database_register.records_excluded",
+        "database_register.records_advanced",
+        "database_register.records_unresolved"
+      ],
+      "unit": "record",
+      "left_count": 7,
+      "right_count": 7,
+      "difference": 0
+    },
+    {
+      "left": "database_register.reports_sought",
+      "right": [
+        "database_register.reports_not_retrieved",
+        "database_register.reports_retrieval_pending",
+        "database_register.reports_retrieved"
+      ],
+      "unit": "report",
+      "left_count": 6,
+      "right_count": 6,
+      "difference": 0
+    },
+    {
+      "left": "database_register.reports_retrieved",
+      "right": [
+        "database_register.reports_awaiting_assessment",
+        "database_register.reports_assessed"
+      ],
+      "unit": "report",
+      "left_count": 5,
+      "right_count": 5,
+      "difference": 0
+    },
+    {
+      "left": "database_register.reports_assessed",
+      "right": [
+        "database_register.reports_excluded",
+        "database_register.reports_included",
+        "database_register.reports_unresolved"
+      ],
+      "unit": "report",
+      "left_count": 5,
+      "right_count": 5,
+      "difference": 0
+    },
+    {
+      "left": "other_record.records_identified",
+      "right": [
+        "other_record.duplicates_removed",
+        "other_record.automation_removed",
+        "other_record.other_removed",
+        "other_record.records_awaiting_screening",
+        "other_record.records_screened"
+      ],
+      "unit": "record",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_record.records_screened",
+      "right": [
+        "other_record.records_excluded",
+        "other_record.records_advanced",
+        "other_record.records_unresolved"
+      ],
+      "unit": "record",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_record.reports_sought",
+      "right": [
+        "other_record.reports_not_retrieved",
+        "other_record.reports_retrieval_pending",
+        "other_record.reports_retrieved"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_record.reports_retrieved",
+      "right": [
+        "other_record.reports_awaiting_assessment",
+        "other_record.reports_assessed"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_record.reports_assessed",
+      "right": [
+        "other_record.reports_excluded",
+        "other_record.reports_included",
+        "other_record.reports_unresolved"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_direct.reports_sought",
+      "right": [
+        "other_direct.reports_not_retrieved",
+        "other_direct.reports_retrieval_pending",
+        "other_direct.reports_retrieved"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_direct.reports_retrieved",
+      "right": [
+        "other_direct.reports_awaiting_assessment",
+        "other_direct.reports_assessed"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    },
+    {
+      "left": "other_direct.reports_assessed",
+      "right": [
+        "other_direct.reports_excluded",
+        "other_direct.reports_included",
+        "other_direct.reports_unresolved"
+      ],
+      "unit": "report",
+      "left_count": 0,
+      "right_count": 0,
+      "difference": 0
+    }
+  ],
+  "differences": [],
+  "finalizable": true,
+  "source_rows": {
+    "records": {
+      "r1": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/0",
+        "source_id": "synthetic-A",
+        "source_record_id": "sim-1",
+        "source_type": "database"
+      },
+      "r2": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/1",
+        "source_id": "synthetic-A",
+        "source_record_id": "sim-2",
+        "source_type": "database"
+      },
+      "r3": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/2",
+        "source_id": "synthetic-A",
+        "source_record_id": "sim-3",
+        "source_type": "database"
+      },
+      "r4": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/3",
+        "source_id": "synthetic-A",
+        "source_record_id": "sim-4",
+        "source_type": "database"
+      },
+      "r5": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/4",
+        "source_id": "synthetic-B",
+        "source_record_id": "sim-5",
+        "source_type": "database"
+      },
+      "r6": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/5",
+        "source_id": "synthetic-B",
+        "source_record_id": "sim-6",
+        "source_type": "database"
+      },
+      "r7": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/6",
+        "source_id": "synthetic-B",
+        "source_record_id": "sim-7",
+        "source_type": "database"
+      },
+      "r8": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/records/7",
+        "source_id": "synthetic-B",
+        "source_record_id": "sim-8",
+        "source_type": "database"
+      }
+    },
+    "reports": {
+      "p1": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/0",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-1"
+      },
+      "p2": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/1",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-2"
+      },
+      "p3": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/2",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-3"
+      },
+      "p4": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/3",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-4"
+      },
+      "p5": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/4",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-5"
+      },
+      "p6": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/reports/5",
+        "source_id": "synthetic-library",
+        "source_report_id": "doc-6"
+      }
+    },
+    "studies": {
+      "s1": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/studies/0"
+      },
+      "s2": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/studies/1"
+      },
+      "s3": {
+        "artifact_id": "exercise-screening",
+        "json_pointer": "/studies/2"
+      }
+    }
+  },
+  "associations": {
+    "record_reports": [
+      {
+        "record_id": "r1",
+        "report_id": "p1",
+        "basis": "simulated record link"
+      },
+      {
+        "record_id": "r2",
+        "report_id": "p2",
+        "basis": "simulated record link"
+      },
+      {
+        "record_id": "r3",
+        "report_id": "p3",
+        "basis": "simulated record link"
+      },
+      {
+        "record_id": "r4",
+        "report_id": "p4",
+        "basis": "simulated record link"
+      },
+      {
+        "record_id": "r5",
+        "report_id": "p5",
+        "basis": "simulated record link"
+      },
+      {
+        "record_id": "r6",
+        "report_id": "p6",
+        "basis": "simulated record link"
+      }
+    ],
+    "report_studies": [
+      {
+        "report_id": "p1",
+        "study_id": "s1",
+        "basis": "same synthetic trial ID"
+      },
+      {
+        "report_id": "p2",
+        "study_id": "s1",
+        "basis": "same synthetic trial ID"
+      },
+      {
+        "report_id": "p3",
+        "study_id": "s2",
+        "basis": "same synthetic trial ID"
+      },
+      {
+        "report_id": "p4",
+        "study_id": "s3",
+        "basis": "same synthetic trial ID"
+      }
+    ]
+  },
+  "status": "reconciled",
+  "count_scope": "complete_declared_dataset"
+}

@@ -21,7 +21,7 @@ Record key terms, abbreviations, disease names and outcomes, then check consiste
 | Claims | Whether uncertainty became certainty or association became causation |
 | Terminology | Consistent names for outcomes, variables and populations |
 
-Local protected-content checks can identify some additions or removals. They cannot reliably detect swapped group values, semantic drift or changes in claim strength; human comparison remains necessary.
+Matching number counts can hide a reversal. Local rules flag some changes in groups, negation, causal strength, dose and disclosures. Check sentences that could not be aligned separately. A clean comparison does not establish semantic equivalence.
 
 ## Deliver the translation and review trail
 

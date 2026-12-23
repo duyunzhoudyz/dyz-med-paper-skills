@@ -6,9 +6,15 @@
 |---|---|---|---|
 | 研究方向不清 | 帮我找可行研究问题 | 临床问题、可用材料与限制 | 待核实问题与可行性路线 |
 | 有数据 | 先判断数据够不够，不运行统计 | 数据字典、设计与授权数据 | 充分性与缺口 |
-| 有初稿 | 先诊断最需要改什么 | 稿件和目标用途 | 定位明确的问题与下一步 |
+| 有初稿 | 明天给导师看，先别改 | 稿件和目标用途 | [只读体检](../demos/01_cohort_strobe/qc/first-look.md)，最多三项优先问题及其余数量 |
+| 手里有结果表 | 写结果和讨论，再出中英文摘要 | 设计、人群、结局与核实过的结果 | [教学稿](../demos/01_cohort_strobe/manuscript/teaching-draft.md)、[数字来源](../demos/01_cohort_strobe/qc/result-check.json)与待确认项 |
+| 学生开题或带教 | 帮我缩小题目，教我改讨论 | 可用变量、学校要求或本人原段 | 一页开题提纲或改句、依据和[迁移练习](../demos/01_cohort_strobe/qc/mentor-review.md) |
+| 导师发回批注 | 先读意见，不要改原件 | 指定版本的 DOCX | [只读批注及修改定位表](../dyz-med-export/references/local-docx-cli.md)，待确认项分开列 |
 | 只翻译 | 翻成英文，数字、引用和强度别改 | 原文、已有术语表 | 译文、保护检查、稿外提示 |
-| 有文献库 | 导入RIS/BibTeX并保留来源 | 获准导出文件 | library.json与核验批次 |
+| 有文献库 | 导入知网、万方、维普或文献管理器导出，保留冲突 | 获准导出文件 | [题录与核验批次](../dyz-med-cnki/references/literature-cli.md)，可另存 CSL JSON |
+| 换过结果表 | 只问上次做到哪，不要写回 | 项目护照与新版表格 | [续写与重核清单](../dyz-med-passport/references/artifact-contract.md)，无关项保留 |
+| 学系统综述 | 帮我分清记录、报告和研究 | 练习用合成数据 | [筛选、提取与合成](../demos/02_bcg_meta_prisma/review-exercise/protocol.md) |
+| 学诊断研究 | 解释敏感度和预测值为什么分母不同 | 评分阈值和四格表 | [按参考标准和判阳性分别核对](../demos/03_diagnostic_stard/qc/threshold-exercise.md) |
 | 准备修回 | 按这份审稿意见逐条回复 | 稿件版本、意见、已完成的改动 | 回复表与可核实定位 |
 | 导出稿件 | 生成可审阅Word稿 | 章节、图表、引用和格式用途 | 标记明确的DOCX与报告 |
 

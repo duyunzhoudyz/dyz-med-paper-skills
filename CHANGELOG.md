@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### v0.5 candidate · internal evaluation only
+
+- Added separate read-only triage and teaching revisions, bilingual abstracts, supervisor exercises, source-bound numerical comparisons and review copies for three examples. The BCG reanalysis no longer attributes heterogeneity to latitude or assigns bias ratings from allocation labels.
+- Corrected CONSORT 2025 item 19, recorded AI comparisons for 299 checklist entries, separated scope, location and human review, and added independent numerical reference checks for four statistics workflows.
+- Added targeted language-change warnings, local Chinese reference and CSL JSON exchange, offline response matching, comment extraction, restricted DOCX copy tests and manuscript-bound response reconciliation.
+- These are candidate tools. Host behavior, expert review, writing assessments, Word acceptance and pilot decisions require separate evidence. No release or clinical endorsement is implied.
+
 Added deterministic safety hooks, modular plugin packaging, clinical utility scripts, structured reporting checklists, reproducible demos, and clinician-friendly installers:
 
 - **Plugin packaging & workflow hooks**: Added `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json` (full suite + 5 stage packs to fit host skill-description budgets), `hooks/hooks.json`, and `hooks/med_guard.py` (PHI guard, plan-first gates, post-edit numeric/tag reminders; `advisory` default, `DYZ_MED_HOOK_MODE=strict` blocks with exit 2).
