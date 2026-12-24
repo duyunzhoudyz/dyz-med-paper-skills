@@ -1,10 +1,10 @@
 ---
 title: Project Status, Validation and License
-description: Understand the DYZ MedPaper public beta, validation boundaries, tool dependencies, PolyForm Noncommercial license and contribution process.
+description: Learn about DYZ MedPaper 0.3.0-stable, validation boundaries, tool dependencies, PolyForm Noncommercial license and contribution process.
 ---
 ## Current status
 
-DYZ MedPaper is a public beta collection of medical manuscript Agent Skills for doctors and medical postgraduate students in China. It includes 32 skills, templates, references, synthetic examples and local scripts.
+DYZ MedPaper 0.3.0-stable is a collection of medical manuscript Agent Skills for doctors and medical postgraduate students in China. It includes 32 skills, templates, references, synthetic examples and local scripts.
 
 | Check | What it establishes | What it does not establish |
 |---|---|---|

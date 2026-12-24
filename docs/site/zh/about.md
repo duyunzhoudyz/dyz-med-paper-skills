@@ -1,10 +1,10 @@
 ---
 title: 项目状态、验证范围与使用许可
-description: 了解 DYZ MedPaper 公开测试版的验证范围、工具依赖、PolyForm Noncommercial 许可、问题反馈和维护方式。
+description: 了解 DYZ MedPaper 0.3.0-stable 的验证范围、工具依赖、PolyForm Noncommercial 许可、问题反馈和维护方式。
 ---
 ## 当前状态
 
-DYZ MedPaper 是面向中国医生与医学研究生的公开测试版医学论文 Agent Skills 集合。核心内容包括 32 个技能、模板、参考资料、合成示例和本地脚本。
+DYZ MedPaper 0.3.0-stable 是面向中国医生与医学研究生的医学论文 Agent Skills 集合。核心内容包括 32 个技能、模板、参考资料、合成示例和本地脚本。
 
 | 检查范围 | 能说明什么 | 不能说明什么 |
 |---|---|---|

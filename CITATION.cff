@@ -6,8 +6,8 @@ authors:
   - name: "DYZ MedPaper Maintainers"
 repository-code: "https://github.com/duyunzhoudyz/dyz-med-paper-skills"
 url: "https://duyunzhoudyz.github.io/dyz-med-paper-skills/"
-version: "0.2.0-beta.1"
-date-released: "2026-11-22"
+version: "0.3.0-stable"
+date-released: "2026-12-24"
 license-url: "https://github.com/duyunzhoudyz/dyz-med-paper-skills/blob/main/LICENSE"
 keywords:
   - medical-writing

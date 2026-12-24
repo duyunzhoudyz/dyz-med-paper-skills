@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### 0.3.0-stable · 2026-12-24
+
+- 中英文首页新增 42 秒演示，可从合成队列的一句结论回查统计结果，对照只读检查、双语摘要与 Word 修订稿。
+- Both READMEs now pair the 42-second walkthrough with the underlying cohort results, read-only review, bilingual abstracts and tracked revisions.
+- The version identifies the skill collection. The internal evaluation below is separate and does not certify medical accuracy or Microsoft Word compatibility.
+
 ### v0.5 candidate · internal evaluation only
 
 - Added separate read-only triage and teaching revisions, bilingual abstracts, supervisor exercises, source-bound numerical comparisons and review copies for three examples. The BCG reanalysis no longer attributes heterogeneity to latitude or assigns bias ratings from allocation labels.

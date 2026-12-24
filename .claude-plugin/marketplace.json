@@ -6,7 +6,7 @@
   },
   "metadata": {
     "description": "DYZ MedPaper modular medical paper writing & research skills marketplace. Install by stage (aligned with docs/catalog.json) to stay within host skill-description budgets, or install dyz-med-all.",
-    "version": "0.2.0-beta.1"
+    "version": "0.3.0-stable"
   },
   "plugins": [
     {

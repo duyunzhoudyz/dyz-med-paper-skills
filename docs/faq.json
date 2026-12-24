@@ -5,8 +5,8 @@
       "en": "What is DYZ MedPaper?"
     },
     "a": {
-      "zh": "DYZ MedPaper 是一套面向中国医生与医学研究生的医学论文写作与科研 Agent Skills 集合，包含 32 个技能，覆盖选题、PubMed 文献检索、统计分析与结果解读、中英写作、选刊投稿与审稿修回。源码仓库为 github.com/duyunzhoudyz/dyz-med-paper-skills，文档站为 duyunzhoudyz.github.io/dyz-med-paper-skills。当前为公开测试版，采用 PolyForm Noncommercial 1.0.0 许可。",
-      "en": "DYZ MedPaper is a set of 32 medical writing and research Agent Skills for doctors and medical postgraduate students in China. It covers research questions, PubMed literature search, statistical analysis and result interpretation, Chinese and English writing, journal selection and reviewer responses. The source repository is github.com/duyunzhoudyz/dyz-med-paper-skills and the documentation site is duyunzhoudyz.github.io/dyz-med-paper-skills. It is a public beta under the PolyForm Noncommercial 1.0.0 license."
+      "zh": "DYZ MedPaper 是一套面向中国医生与医学研究生的医学论文写作与科研 Agent Skills 集合，包含 32 个技能，覆盖选题、PubMed 文献检索、统计分析与结果解读、中英写作、选刊投稿与审稿修回。源码仓库为 github.com/duyunzhoudyz/dyz-med-paper-skills，文档站为 duyunzhoudyz.github.io/dyz-med-paper-skills。当前版本为 0.3.0-stable，采用 PolyForm Noncommercial 1.0.0 许可。",
+      "en": "DYZ MedPaper is a set of 32 medical writing and research Agent Skills for doctors and medical postgraduate students in China. It covers research questions, PubMed literature search, statistical analysis and result interpretation, Chinese and English writing, journal selection and reviewer responses. The source repository is github.com/duyunzhoudyz/dyz-med-paper-skills and the documentation site is duyunzhoudyz.github.io/dyz-med-paper-skills. Version 0.3.0-stable is available under the PolyForm Noncommercial 1.0.0 license."
     }
   },
   {

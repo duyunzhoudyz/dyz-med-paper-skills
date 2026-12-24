@@ -18,6 +18,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'docs/site'
+VERSION = json.loads((ROOT / '.claude-plugin/marketplace.json').read_text(encoding='utf-8'))['metadata']['version']
 REPO = 'https://github.com/duyunzhoudyz/dyz-med-paper-skills'
 DEFAULT_URL = 'https://duyunzhoudyz.github.io/dyz-med-paper-skills/'
 GROUPS = {
@@ -188,7 +189,8 @@ def skills_manifest(base_url, catalog):
         'repository': REPO,
         'license': LICENSE_LINE,
         'license_url': REPO + '/blob/main/LICENSE',
-        'status': 'public beta',
+        'version': VERSION,
+        'status': 'stable',
         'hosts': ['Claude Code', 'Codex', 'other Agent Skills hosts'],
         'install': {'claude_code': 'python scripts/install_codex.py --target "~/.claude/skills"',
                     'codex': 'python scripts/install_codex.py'},
@@ -244,7 +246,7 @@ def llms_txt(base_url, pages, catalog, faq):
            f'- 机器可读技能清单 / Machine-readable catalog: {base_url}skills.json',
            f'- 全文 Markdown / Full Markdown: {base_url}llms-full.txt',
            f'- 许可 / License: {LICENSE_LINE} — {REPO}/blob/main/LICENSE',
-           '- 状态 / Status: 公开测试版 public beta；真实宿主路由、连续写作与独立医学质量尚未全部验收。',
+           f'- 版本 / Version: {VERSION}；真实宿主路由、连续写作与独立医学质量尚未全部验收。',
            '- 范围 / Scope: 内置在线检索只覆盖 PubMed；统计执行需要已批准的方案与本地环境。', '',
            '## 中文文档', ''] + entries('zh') + \
           ['', '## English documentation', ''] + entries('en') + \
@@ -381,8 +383,9 @@ def build(output, base_url, sync_indexes=False):
             'eyebrow':'为中国医生与医学研究生' if zh else 'FOR DOCTORS & MEDICAL POSTGRADUATES IN CHINA',
             'kind':'home' if slug=='index' else 'document','skip':'跳到正文' if zh else 'Skip to content',
             'menu':'文档导航' if zh else 'Documentation navigation','repo':REPO,
+            'version':html.escape(VERSION),
             'image':base_url+'assets/social-preview.jpg','locale':'zh_CN' if zh else 'en_US',
-            'footer':'源码公开 · PolyForm Noncommercial 1.0.0 · 公开测试版' if zh else 'Source-available · PolyForm Noncommercial 1.0.0 · Public beta',
+            'footer':f'源码公开 · PolyForm Noncommercial 1.0.0 · {VERSION}' if zh else f'Source-available · PolyForm Noncommercial 1.0.0 · {VERSION}',
             'edit_label':'在 GitHub 查看本页源码' if zh else 'View page source on GitHub',
             'edit_url':source_link(path.relative_to(ROOT).as_posix()),
             'schema':page_schema(meta,url,base_url,zh,slug,catalog,faq),
